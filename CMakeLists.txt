@@ -48,6 +48,9 @@ target_compile_definitions(WinterOverlay PRIVATE
 )
 
 if(MSVC)
+    set_property(TARGET WinterOverlay PROPERTY
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+    )
     target_compile_options(WinterOverlay PRIVATE
         /W4
         /permissive-

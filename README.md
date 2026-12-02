@@ -8,13 +8,14 @@
 
 Живой снегопад, сугробы на окнах, пружинящая гирлянда, хрустальные сосульки, морозный иней по углам экрана и эффекты при клике — в одном лёгком файле на **C++20 + Direct3D 11 + DirectComposition** без внешних зависимостей.
 
+[![Release](https://img.shields.io/github/v/release/mihailkotovski/WinterOverlay?label=Release&color=161618&style=flat-square)](https://github.com/mihailkotovski/WinterOverlay/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/mihailkotovski/WinterOverlay/release.yml?branch=main&label=Build&color=161618&style=flat-square)](https://github.com/mihailkotovski/WinterOverlay/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-161618?style=flat-square&logo=windows&logoColor=white)](https://github.com/mihailkotovski/WinterOverlay)
 [![Language](https://img.shields.io/badge/C%2B%2B-20-161618?style=flat-square&logo=cplusplus&logoColor=white)](CMakeLists.txt)
 [![Graphics](https://img.shields.io/badge/Direct3D%2011-DirectComposition-161618?style=flat-square)](src/renderer.cpp)
-[![Dependencies](https://img.shields.io/badge/Dependencies-Zero-161618?style=flat-square)](CMakeLists.txt)
-[![Build](https://img.shields.io/badge/Single%20EXE-~1.6%20MB-161618?style=flat-square)](build.ps1)
+[![Single EXE](https://img.shields.io/badge/Single%20EXE-~1.8%20MB-161618?style=flat-square)](https://github.com/mihailkotovski/WinterOverlay/releases/latest)
 
-[Возможности](#-возможности) · [Скриншоты](#-скриншоты) · [Настройки](#-интерфейс-настроек) · [Запуск и управление](#-запуск-и-управление) · [Сборка](#-сборка-из-исходников) · [Архитектура](#-архитектура)
+[Скачать](#-скачать-и-запустить) · [Возможности](#-возможности) · [Скриншоты](#-скриншоты) · [Настройки](#-интерфейс-настроек) · [Сборка](#-сборка-из-исходников) · [Архитектура](#-архитектура)
 
 <br />
 
@@ -106,13 +107,11 @@
 
 ---
 
-## 🚀 Запуск и управление
+## 🚀 Скачать и запустить
 
-После сборки исполняемый файл находится по пути:
+Скачайте готовый **`WinterOverlay.exe`** со страницы [**Releases**](https://github.com/mihailkotovski/WinterOverlay/releases/latest) — установка и дополнительные библиотеки (включая Visual C++ Redistributable) **не требуются**.
 
-```text
-build\Release\WinterOverlay.exe
-```
+> При самостоятельной сборке исполняемый файл создаётся по пути `build\Release\WinterOverlay.exe`.
 
 При обычном запуске открывается окно настроек, а в области уведомлений (рядом с часами) появляется иконка снежинки:
 

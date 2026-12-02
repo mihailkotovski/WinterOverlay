@@ -1,0 +1,125 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (Release)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build WinterOverlay (Release x64)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\build.ps1 -Config Release
+
+      - name: Verify binary & package release assets
+        id: package
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path ".\build\Release\WinterOverlay.exe"
+          $sizeMb = [Math]::Round((Get-Item $exe).Length / 1MB, 2).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+          Write-Host "Built WinterOverlay.exe ($sizeMb MB)"
+
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          $distDir = Join-Path $PWD "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+
+          $outExe = Join-Path $distDir "WinterOverlay.exe"
+          Copy-Item $exe $outExe -Force
+
+          $zipName = "WinterOverlay-$tag-win64.zip"
+          $outZip = Join-Path $distDir $zipName
+          Compress-Archive -Path $outExe, (Resolve-Path ".\README.md") -DestinationPath $outZip -Force
+
+          $exeHash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash -Path $outZip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          @(
+            "$exeHash  WinterOverlay.exe"
+            "$zipHash  $zipName"
+          ) | Set-Content -Path (Join-Path $distDir "SHA256SUMS.txt") -Encoding utf8NoBOM
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "exe_hash=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_hash=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "size_mb=$sizeMb" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinterOverlay-win64-${{ steps.package.outputs.tag }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.package.outputs.tag }}
+          ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+          EXE_HASH: ${{ steps.package.outputs.exe_hash }}
+          ZIP_HASH: ${{ steps.package.outputs.zip_hash }}
+          SIZE_MB: ${{ steps.package.outputs.size_mb }}
+        shell: pwsh
+        run: |
+          $tag = $env:RELEASE_TAG
+          $zipName = $env:ZIP_NAME
+          $exeHash = $env:EXE_HASH
+          $zipHash = $env:ZIP_HASH
+          $sizeMb = $env:SIZE_MB
+
+          $notes = @"
+          ## ❄️ WinterOverlay $tag
+
+          Первый публичный релиз нативного зимнего GPU-оверлея для рабочего стола **Windows 10 / 11 (x64)**.
+
+          ### 📦 Что внутри
+          - **``WinterOverlay.exe``** (~$sizeMb МБ) — полностью автономный портативный исполняемый файл со статической линковкой CRT и 15 встроенными звуковыми сэмплами (не требует установки и Visual C++ Redistributable).
+          - **``$zipName``** — портативный архив с программой и документацией.
+          - **``SHA256SUMS.txt``** — контрольные суммы SHA-256.
+
+          ### ✨ Основные возможности
+          - **Живой снегопад и физика ветра:** 3 стиля (*Снежинки* с 3 формами, *Пурга*, *Точки*), curl-турбулентность, режим *Живой погоды* и динамическая подсветка снежинок от гирлянды.
+          - **Сугробы на окнах, панели задач и UI-элементах:** учёт Z-order, маленькие сосульки под сугробами, смахивание курсором и стряхивание при движении окна.
+          - **Морозный иней по углам экрана:** тает от тепла курсора с влажной блестящей кромкой и плавно затягивается снова.
+          - **Гирлянда и хрустальные сосульки:** пружинящий провод с налипающим снегом (3 палитры, 4 режима), гроздья сосулек с пузырьками воздуха, каустикой и каплями — можно сбивать курсором.
+          - **Эффекты при клике:** *Фейерверк*, *Снежинки* или *Микс*.
+          - **Нативное WinUI-окно настроек (Windows 11 Acrylic):** тёмная и светлая тема, системный акцент, мультимониторность, Per-Monitor DPI v2, опциональный звук и автопауза в полноэкранных играх.
+
+          ### 🔐 SHA-256
+          ``````text
+          $exeHash  WinterOverlay.exe
+          $zipHash  $zipName
+          ``````
+          "@
+
+          $notesPath = Join-Path $PWD "dist\RELEASE_NOTES.md"
+          Set-Content -Path $notesPath -Value $notes -Encoding utf8NoBOM
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag --title "WinterOverlay $tag" --notes-file $notesPath
+            gh release upload $tag "dist\WinterOverlay.exe" "dist\$zipName" "dist\SHA256SUMS.txt" --clobber
+          } else {
+            gh release create $tag "dist\WinterOverlay.exe" "dist\$zipName" "dist\SHA256SUMS.txt" `
+              --title "WinterOverlay $tag" `
+              --notes-file $notesPath `
+              --latest
+          }

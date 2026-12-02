@@ -21,6 +21,15 @@ $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
 $cmake  = Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
 $ninja  = Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
 
+if (-not (Test-Path $cmake)) {
+    $cmdCmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
+    if ($cmdCmake) { $cmake = $cmdCmake.Source }
+}
+if (-not (Test-Path $ninja)) {
+    $cmdNinja = Get-Command ninja.exe -ErrorAction SilentlyContinue
+    if ($cmdNinja) { $ninja = $cmdNinja.Source }
+}
+
 if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found at $vcvars" }
 if (-not (Test-Path $cmake))  { throw "cmake.exe not found at $cmake" }
 if (-not (Test-Path $ninja))  { throw "ninja.exe not found at $ninja" }

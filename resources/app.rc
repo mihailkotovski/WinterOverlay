@@ -1,0 +1,52 @@
+#include <winver.h>
+#include "resource.h"
+
+IDI_APP_ICON ICON "app.ico"
+
+IDR_SFX_ICICLE_SNAP_1     RCDATA "sounds/icicle_snap_1.wav"
+IDR_SFX_ICICLE_SNAP_2     RCDATA "sounds/icicle_snap_2.wav"
+IDR_SFX_ICICLE_SNAP_3     RCDATA "sounds/icicle_snap_3.wav"
+
+IDR_SFX_ICICLE_SHATTER_1  RCDATA "sounds/icicle_shatter_1.wav"
+IDR_SFX_ICICLE_SHATTER_2  RCDATA "sounds/icicle_shatter_2.wav"
+IDR_SFX_ICICLE_SHATTER_3  RCDATA "sounds/icicle_shatter_3.wav"
+
+IDR_SFX_SNOW_BRUSH_1      RCDATA "sounds/snow_brush_1.wav"
+IDR_SFX_SNOW_BRUSH_2      RCDATA "sounds/snow_brush_2.wav"
+IDR_SFX_SNOW_BRUSH_3      RCDATA "sounds/snow_brush_3.wav"
+
+IDR_SFX_FIREWORK_BURST_1  RCDATA "sounds/firework_burst_1.wav"
+IDR_SFX_FIREWORK_BURST_2  RCDATA "sounds/firework_burst_2.wav"
+IDR_SFX_FIREWORK_BURST_3  RCDATA "sounds/firework_burst_3.wav"
+
+IDR_SFX_SNOW_BURST_1      RCDATA "sounds/snow_burst_1.wav"
+IDR_SFX_SNOW_BURST_2      RCDATA "sounds/snow_burst_2.wav"
+IDR_SFX_SNOW_BURST_3      RCDATA "sounds/snow_burst_3.wav"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "WinterOverlay"
+            VALUE "FileDescription", "Winter Desktop Overlay (Snow, Garland, Icicles)"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "WinterOverlay"
+            VALUE "OriginalFilename", "WinterOverlay.exe"
+            VALUE "ProductName", "WinterOverlay"
+            VALUE "ProductVersion", "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

@@ -1,0 +1,33 @@
+# Build outputs
+build/
+out/
+CMakeUserPresets.json
+
+# IDE & editor files
+.vs/
+.vscode/
+.idea/
+.cache/
+*.user
+*.suo
+*.sdf
+*.opensdf
+*.db
+*.ipch
+
+# Compiled binaries & artifacts
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.exp
+*.res
+*.log
+
+# Local preview dumps & OS files
+*.bmp
+Thumbs.db
+Desktop.ini

@@ -72,6 +72,8 @@ struct AppConfig {
     bool pauseInFullscreen = true;
     bool mouseInteraction = true;
     bool soundEffects = false;
+    bool showInScreenshots = true;
+    bool showAboveTopmost = true;
 };
 
 class ConfigManager {

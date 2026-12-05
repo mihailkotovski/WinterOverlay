@@ -245,6 +245,8 @@ private:
                 continue;
             }
 
+            win->SetCaptureVisible(m_config.showInScreenshots);
+
             MonitorInstance inst;
             inst.info = info;
             inst.window = std::move(win);
@@ -292,6 +294,9 @@ private:
         m_sound.SetEnabled(m_config.soundEffects);
         for (auto& m : m_monitors) {
             m.scene.ApplyConfig(m_config);
+            if (m.window) {
+                m.window->SetCaptureVisible(m_config.showInScreenshots);
+            }
         }
         m_settingsWindow.SyncFromExternalConfig();
     }
@@ -450,7 +455,7 @@ private:
                 nextTopmostCheck = totalSec + 0.25;
                 for (auto& m : m_monitors) {
                     if (m.window) {
-                        m.window->EnsureTopmostIfNeeded(ownPid);
+                        m.window->EnsureTopmostIfNeeded(ownPid, m_config.showAboveTopmost);
                     }
                 }
             }

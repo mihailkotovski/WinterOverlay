@@ -90,6 +90,8 @@ enum ControlId : uint32_t {
     CID_TOGGLE_FULLSCREEN = 720,
     CID_TOGGLE_AUTOSTART = 721,
     CID_TOGGLE_SOUND = 722,
+    CID_TOGGLE_SCREENSHOTS = 723,
+    CID_TOGGLE_ABOVE_TOPMOST = 724,
     CID_LINK_GITHUB = 730,
 
     CID_SCROLLBAR = 900
@@ -109,7 +111,9 @@ enum ToggleBinding : int {
     TB_ShowWindowIcicles = 11,
     TB_SoundEffects = 12,
     TB_DeepCornerFrost = 13,
-    TB_ShowClickEffects = 14
+    TB_ShowClickEffects = 14,
+    TB_ShowInScreenshots = 15,
+    TB_ShowAboveTopmost = 16
 };
 
 enum SegGroupBinding : int {
@@ -1218,6 +1222,8 @@ void SettingsWindow::SyncControlTargets() {
     setToggleTarget(CID_TOGGLE_FULLSCREEN, m_config->pauseInFullscreen);
     setToggleTarget(CID_TOGGLE_AUTOSTART, m_autostartCached);
     setToggleTarget(CID_TOGGLE_SOUND, m_config->soundEffects);
+    setToggleTarget(CID_TOGGLE_SCREENSHOTS, m_config->showInScreenshots);
+    setToggleTarget(CID_TOGGLE_ABOVE_TOPMOST, m_config->showAboveTopmost);
 
     auto setSegTarget = [&](uint32_t groupId, int targetIdx) {
         auto it = m_segSprings.find(groupId);
@@ -2837,6 +2843,24 @@ float SettingsWindow::DrawSystemPage(ID2D1DeviceContext* ctx, float x, float y, 
     y += 6.0f;
 
     y = DrawToggleCard(
+        ctx, CID_TOGGLE_SCREENSHOTS, x, y, w,
+        ICON_Snowflake,
+        L"Видно на скриншотах и записях",
+        L"Если выключить, оверлей не попадёт в снимки и трансляции экрана",
+        m_config->showInScreenshots, TB_ShowInScreenshots, hits
+    );
+    y += 6.0f;
+
+    y = DrawToggleCard(
+        ctx, CID_TOGGLE_ABOVE_TOPMOST, x, y, w,
+        ICON_WindowSnow,
+        L"Поверх окон «поверх всех»",
+        L"Выключите, если другое такое окно мигает",
+        m_config->showAboveTopmost, TB_ShowAboveTopmost, hits
+    );
+    y += 6.0f;
+
+    y = DrawToggleCard(
         ctx, CID_TOGGLE_AUTOSTART, x, y, w,
         ICON_Autostart,
         L"Автозапуск с Windows",
@@ -4407,6 +4431,8 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         case TB_ShowWindowIcicles: m_config->showWindowIcicles = !m_config->showWindowIcicles; configChanged = true; break;
         case TB_SoundEffects:      m_config->soundEffects = !m_config->soundEffects; configChanged = true; break;
         case TB_ShowClickEffects:  m_config->showClickEffects = !m_config->showClickEffects; configChanged = true; break;
+        case TB_ShowInScreenshots: m_config->showInScreenshots = !m_config->showInScreenshots; configChanged = true; break;
+        case TB_ShowAboveTopmost:  m_config->showAboveTopmost = !m_config->showAboveTopmost; configChanged = true; break;
         case TB_Autostart:
             ConfigManager::SetAutoStartEnabled(!m_autostartCached);
             m_autostartCached = ConfigManager::IsAutoStartEnabled();

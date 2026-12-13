@@ -89,6 +89,8 @@ AppConfig ConfigManager::Load() {
     cfg.pauseInFullscreen = ReadInt(path, L"PauseInFullscreen", 1) != 0;
     cfg.mouseInteraction = ReadInt(path, L"MouseInteraction", 1) != 0;
     cfg.soundEffects = ReadInt(path, L"SoundEffects", 0) != 0;
+    cfg.showInScreenshots = ReadInt(path, L"ShowInScreenshots", 1) != 0;
+    cfg.showAboveTopmost = ReadInt(path, L"ShowAboveTopmost", 1) != 0;
 
     return cfg;
 }
@@ -117,6 +119,8 @@ void ConfigManager::Save(const AppConfig& cfg) {
     WriteInt(path, L"PauseInFullscreen", cfg.pauseInFullscreen ? 1 : 0);
     WriteInt(path, L"MouseInteraction", cfg.mouseInteraction ? 1 : 0);
     WriteInt(path, L"SoundEffects", cfg.soundEffects ? 1 : 0);
+    WriteInt(path, L"ShowInScreenshots", cfg.showInScreenshots ? 1 : 0);
+    WriteInt(path, L"ShowAboveTopmost", cfg.showAboveTopmost ? 1 : 0);
 }
 
 bool ConfigManager::IsAutoStartEnabled() {

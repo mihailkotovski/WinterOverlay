@@ -8,6 +8,16 @@ namespace {
 
 constexpr wchar_t kOverlayClassName[] = L"WinterOverlayWindowClass";
 
+// Missing in older SDKs; supported since Windows 10 version 2004.
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
+bool IsTaskbarClass(const wchar_t* cls) {
+    return _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+           _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
+}
+
 bool IsTransientPopupClass(const wchar_t* cls) {
     static constexpr const wchar_t* kTransient[] = {
         L"#32768",
@@ -146,7 +156,13 @@ void OverlayWindow::EnsureTopmost() {
     );
 }
 
-void OverlayWindow::EnsureTopmostIfNeeded(DWORD ownPid) {
+void OverlayWindow::SetCaptureVisible(bool visible) {
+    if (m_hwnd) {
+        SetWindowDisplayAffinity(m_hwnd, visible ? WDA_NONE : WDA_EXCLUDEFROMCAPTURE);
+    }
+}
+
+void OverlayWindow::EnsureTopmostIfNeeded(DWORD ownPid, bool aboveOtherTopmost) {
     if (!m_hwnd || !m_visible) {
         return;
     }
@@ -174,7 +190,10 @@ void OverlayWindow::EnsureTopmostIfNeeded(DWORD ownPid) {
                         continue;
                     }
                     wchar_t cls[128]{};
-                    if (GetClassNameW(cur, cls, _countof(cls)) > 0 && !IsTransientPopupClass(cls)) {
+                    // Every window above a topmost overlay is topmost itself. Unless the user wants
+                    // to stay above those, only re-raise over the taskbar to avoid z-order fights.
+                    if (GetClassNameW(cur, cls, _countof(cls)) > 0 && !IsTransientPopupClass(cls) &&
+                        (aboveOtherTopmost || IsTaskbarClass(cls))) {
                         RECT rc{};
                         if (GetWindowRect(cur, &rc) &&
                             (rc.right - rc.left) >= 60 &&

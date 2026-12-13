@@ -67,6 +67,8 @@ enum MenuCmd : UINT {
     ID_TOGGLE_MOUSE_INTERACT,
     ID_TOGGLE_SOUND,
     ID_TOGGLE_AUTOSTART,
+    ID_TOGGLE_SCREENSHOTS,
+    ID_TOGGLE_ABOVE_TOPMOST,
 
     ID_EXIT = 2999
 };
@@ -360,6 +362,8 @@ void TrayController::ShowContextMenu() {
     addToggle(menu, ID_TOGGLE_FULLSCREEN_PAUSE, L"Пауза в полноэкранных играх",         m_config->pauseInFullscreen);
     addToggle(menu, ID_TOGGLE_MOUSE_INTERACT,   L"Интерактив с курсором (снег/сосульки)", m_config->mouseInteraction);
     addToggle(menu, ID_TOGGLE_SOUND,            L"Звуковые эффекты (хрусталь/снег)",    m_config->soundEffects);
+    addToggle(menu, ID_TOGGLE_SCREENSHOTS,      L"Видно на скриншотах и записях",        m_config->showInScreenshots);
+    addToggle(menu, ID_TOGGLE_ABOVE_TOPMOST,    L"Поверх окон «поверх всех»",            m_config->showAboveTopmost);
     addToggle(menu, ID_TOGGLE_AUTOSTART,        L"Автозапуск с Windows",                 ConfigManager::IsAutoStartEnabled());
 
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -484,6 +488,12 @@ void TrayController::HandleMenuCommand(UINT cmdId) {
         break;
     case ID_TOGGLE_SOUND:
         m_config->soundEffects = !m_config->soundEffects;
+        break;
+    case ID_TOGGLE_SCREENSHOTS:
+        m_config->showInScreenshots = !m_config->showInScreenshots;
+        break;
+    case ID_TOGGLE_ABOVE_TOPMOST:
+        m_config->showAboveTopmost = !m_config->showAboveTopmost;
         break;
     case ID_TOGGLE_AUTOSTART:
         ConfigManager::SetAutoStartEnabled(!ConfigManager::IsAutoStartEnabled());

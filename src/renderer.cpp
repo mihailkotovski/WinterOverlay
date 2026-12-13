@@ -68,6 +68,7 @@ void OverlayRenderer::Shutdown() {
     m_clickParticleBuf = {};
     m_frostMeltSrv.Reset();
     m_frostMeltTex.Reset();
+    m_frostPatternSrv.Reset();
 
     m_vsSnow.Reset();
     m_psSnow.Reset();
@@ -278,6 +279,10 @@ bool OverlayRenderer::CreatePipelines(std::wstring& outError) {
     if (!loadVS("VS_Debris", m_vsDebris) || !loadPS("PS_Debris", m_psDebris)) return false;
     if (!loadVS("VS_Frost", m_vsFrost) || !loadPS("PS_Frost", m_psFrost)) return false;
     if (!loadVS("VS_CornerFrost", m_vsCornerFrost) || !loadPS("PS_CornerFrost", m_psCornerFrost)) return false;
+    if (!CreateFrostPattern()) {
+        outError = L"Не удалось создать текстуру инея.";
+        return false;
+    }
     if (!loadVS("VS_Icicle", m_vsIcicle) || !loadPS("PS_Icicle", m_psIcicle)) return false;
     if (!loadVS("VS_Drop", m_vsDrop) || !loadPS("PS_Drop", m_psDrop)) return false;
     if (!loadVS("VS_Wire", m_vsWire) || !loadPS("PS_Wire", m_psWire)) return false;
@@ -551,6 +556,18 @@ void OverlayRenderer::RenderSceneToRTV(
         RenderSnowDirect(*data.snow);
     }
 
+    // Let the snow overhang cover the roots of the icicles.
+    if (cfg.showIcicles && data.icicles && !data.icicles->empty()) {
+        if (UploadBuffer(m_icicleBuf, *data.icicles)) {
+            ID3D11ShaderResourceView* srv = m_icicleBuf.srv.Get();
+            m_context->VSSetShader(m_vsIcicle.Get(), nullptr, 0);
+            m_context->PSSetShader(m_psIcicle.Get(), nullptr, 0);
+            m_context->VSSetShaderResources(0, 1, &srv);
+            m_context->DrawInstanced(6, static_cast<UINT>(data.icicles->size()), 0, 0);
+            m_context->VSSetShaderResources(0, 1, nullSRV);
+        }
+    }
+
     if ((cfg.showWindowSnow || cfg.showUiElementSnow) && data.snowCaps && !data.snowCaps->empty()) {
         if (UploadBuffer(m_snowCapBuf, *data.snowCaps)) {
             ID3D11ShaderResourceView* srv = m_snowCapBuf.srv.Get();
@@ -578,31 +595,21 @@ void OverlayRenderer::RenderSceneToRTV(
     }
 
     if (cfg.showCornerFrost && data.cornerFrostGrowth > 0.005f && m_vsCornerFrost && m_psCornerFrost) {
-        ID3D11ShaderResourceView* meltSrv = nullptr;
+        ID3D11ShaderResourceView* frostViews[2] = { nullptr, m_frostPatternSrv.Get() };
         if (data.cornerMeltAtlas && UploadFrostMeltAtlas(data.cornerMeltAtlas)) {
-            meltSrv = m_frostMeltSrv.Get();
+            frostViews[0] = m_frostMeltSrv.Get();
         }
         ID3D11SamplerState* samp[1] = { m_linearClamp.Get() };
         m_context->VSSetShader(m_vsCornerFrost.Get(), nullptr, 0);
         m_context->PSSetShader(m_psCornerFrost.Get(), nullptr, 0);
-        m_context->PSSetShaderResources(0, 1, &meltSrv);
+        m_context->PSSetShaderResources(0, 2, frostViews);
         m_context->PSSetSamplers(0, 1, samp);
         m_context->Draw(24, 0);
-        m_context->PSSetShaderResources(0, 1, nullSRV);
+        frostViews[0] = frostViews[1] = nullptr;
+        m_context->PSSetShaderResources(0, 2, frostViews);
     }
 
     if (cfg.showIcicles) {
-        if (data.icicles && !data.icicles->empty()) {
-            if (UploadBuffer(m_icicleBuf, *data.icicles)) {
-                ID3D11ShaderResourceView* srv = m_icicleBuf.srv.Get();
-                m_context->VSSetShader(m_vsIcicle.Get(), nullptr, 0);
-                m_context->PSSetShader(m_psIcicle.Get(), nullptr, 0);
-                m_context->VSSetShaderResources(0, 1, &srv);
-                m_context->DrawInstanced(6, static_cast<UINT>(data.icicles->size()), 0, 0);
-                m_context->VSSetShaderResources(0, 1, nullSRV);
-            }
-        }
-
         m_context->VSSetShader(m_vsFrost.Get(), nullptr, 0);
         m_context->PSSetShader(m_psFrost.Get(), nullptr, 0);
         m_context->Draw(6, 0);

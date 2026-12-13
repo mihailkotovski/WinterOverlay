@@ -3284,7 +3284,7 @@ void MonitorScene::UpdateWindowIcicles(
             wi.ledgeId = ledge.id;
             wi.offsetX = offX;
             wi.anchorX = cx;
-            wi.anchorY = ledge.y + 1.8f * dpi;
+            wi.anchorY = ledge.y;
             wi.baseWidth = RandFloat(5.6f, 9.2f) * dpi;
             wi.baseLength = RandFloat(16.0f, 34.0f) * dpi;
             wi.baseAngle = RandFloat(-0.04f, 0.04f);
@@ -3316,7 +3316,7 @@ void MonitorScene::UpdateWindowIcicles(
             }
 
             wi.anchorX = owner->fullX0 + wi.offsetX;
-            wi.anchorY = owner->y + 1.8f * dpi;
+            wi.anchorY = owner->y;
 
             int ci = std::clamp(
                 static_cast<int>(std::floor(wi.offsetX / owner->cellWidth)),

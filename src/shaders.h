@@ -69,44 +69,48 @@ float sdTaperedSegment(float2 p, float2 a, float2 b, float ra, float rb) {
     return length(pa - ba * h) - lerp(ra, rb, h);
 }
 
-float sdSnowShapeClassic(float2 p, float varSeed) {
-    float r = length(p);
-    float angle = atan2(p.y, p.x);
-    const float sector = 1.04719755;
-    float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-    float2 q = float2(cos(a), sin(a)) * r;
+// Mirror a 30 degree wedge into six identical arms.
+float2 snowWedge(float2 p) {
+    p = abs(p);
+    const float2 normal = float2(-0.5, 0.8660254);
+    return abs(p - 2.0 * max(dot(p, normal), 0.0) * normal);
+}
 
-    float armW = lerp(0.056, 0.024, saturate(q.x));
-    float d = sdSegment(q, float2(0.0, 0.0), float2(0.86, 0.0)) - armW;
+float sdSnowShapeClassic(float2 p, float seed, float radius) {
+    float2 q = snowWedge(p);
+    float2 branchDir = float2(0.5, 0.8660254);
+    float width = lerp(0.044, 0.062, frac(seed * 13.7));
+    float d = sdTaperedSegment(q, float2(0, 0), float2(0.90, 0), width, width * 0.62);
 
-    float b1Len = lerp(0.24, 0.31, frac(varSeed * 3.7));
-    float2 b1a = float2(0.30, 0.0);
-    float2 b1b = b1a + float2(0.5, 0.8660254) * b1Len;
-    d = min(d, sdSegment(q, b1a, b1b) - 0.034);
+    // Keep the gaps between branches open even on small, distant crystals.
+    float split = lerp(0.41, 0.56, frac(seed * 7.3));
+    float branchLen = lerp(0.20, 0.33, frac(seed * 11.9));
+    float2 root = float2(split, 0);
+    d = min(d, sdTaperedSegment(q, root, root + branchDir * branchLen, width, width * 0.54));
 
-    float b2Len = lerp(0.17, 0.23, frac(varSeed * 7.1));
-    float2 b2a = float2(0.54, 0.0);
-    float2 b2b = b2a + float2(0.5, 0.8660254) * b2Len;
-    d = min(d, sdSegment(q, b2a, b2b) - 0.028);
-
-    if (varSeed > 0.30) {
-        float2 b3a = float2(0.73, 0.0);
-        float2 b3b = b3a + float2(0.5, 0.8660254) * 0.11;
-        d = min(d, sdSegment(q, b3a, b3b) - 0.022);
+    // Let the finer structures grow in gradually as a burst opens.
+    float detail = smoothstep(7.5, 12.5, radius);
+    if (seed < 0.28) {
+        float2 tip = abs(q - float2(0.74, 0));
+        float plate = dot(tip, float2(0.55, 0.835)) - 0.097 * detail;
+        d = min(d, plate);
+    } else {
+        float2 fork = float2(split + 0.23, 0);
+        float2 end = fork + branchDir * (0.18 * detail);
+        d = min(d, sdTaperedSegment(q, fork, end, width * 0.74, width * 0.45));
     }
-
-    float hexR = 0.21;
-    float dHex = (varSeed > 0.40) ? (abs(q.x - hexR) - 0.031) : (q.x - hexR * 0.86);
-    d = min(d, dHex);
+    if (seed > 0.60) {
+        float hub = abs(q.x - lerp(0.07, 0.23, detail)) - lerp(0.07, 0.032, detail);
+        d = min(d, hub);
+    } else {
+        d = min(d, q.x - lerp(0.09, 0.18, seed));
+    }
     return d;
 }
 
 float sdSnowShapeOrganic(float2 p) {
     float r = length(p);
-    float angle = atan2(p.x, -p.y);
-    const float sector = 1.04719755;
-    float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-    float2 q = float2(cos(a), sin(a)) * r;
+    float2 q = snowWedge(p.yx);
 
     float dHub  = r - 0.158;
     float dArm  = sdTaperedSegment(q, float2(0.0, 0.0), float2(0.835, 0.0), 0.051, 0.030);
@@ -153,14 +157,33 @@ float sdSnowShapeGeometric(float2 p) {
     return d - strokeR;
 }
 
-float sdSnowShapeByIndex(float2 p, int shapeIdx, float varSeed) {
+float snowProjection(float tiltCos) {
+    return sqrt(0.36 + 0.64 * tiltCos * tiltCos);
+}
+
+// The same crystal can be drifting, caught in a gust, or thrown by a click.
+float4 shadeCrystal(float2 p, float radius, float tiltCos, int shapeIdx, float seed, float alpha, float3 light) {
+    float d;
     if (shapeIdx == 1) {
-        return sdSnowShapeOrganic(p);
+        d = sdSnowShapeOrganic(p);
+    } else if (shapeIdx == 2) {
+        d = sdSnowShapeGeometric(p);
+    } else {
+        d = sdSnowShapeClassic(p, seed, radius);
     }
-    if (shapeIdx == 2) {
-        return sdSnowShapeGeometric(p);
-    }
-    return sdSnowShapeClassic(p, varSeed);
+
+    // Work in screen pixels so the tips survive rotation and foreshortening.
+    float px = radius * sqrt(snowProjection(tiltCos));
+    float dist = d * px - max(0.0, 0.42 - 0.043 * px);
+    float coverage = 1.0 - smoothstep(-0.67, 0.67, dist);
+    float rim = (1.0 - smoothstep(0.0, 0.94, dist)) * 0.34;
+    float glint = 1.0 - smoothstep(0.0, 0.16, abs(abs(tiltCos) - (0.50 + 0.34 * seed)));
+    float3 col = lerp(float3(0.79, 0.88, 0.96), float3(1.0, 1.0, 1.0), saturate(coverage + 0.3 * glint));
+    col = saturate(col + (light - max(light.r, max(light.g, light.b))) * 0.34);
+
+    float a = saturate(alpha * uOpacity * (0.94 + 0.15 * glint));
+    float edge = rim * (1.0 - coverage);
+    return float4(col * coverage + float3(0.31, 0.44, 0.59) * edge, coverage + edge) * a;
 }
 
 float hash11(float p) {
@@ -228,6 +251,12 @@ float valueNoise(float2 p) {
     float c = hash21(i + float2(0.0, 1.0));
     float d = hash21(i + float2(1.0, 1.0));
     return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+
+// A continuous profile in logical coordinates, anchored to the ledge.
+float ridgeNoise(float x) {
+    float a = floor(x);
+    return lerp(hash11(a), hash11(a + 1.0), smoothstep(0.0, 1.0, frac(x)));
 }
 
 float fbm3(float2 p) {
@@ -298,11 +327,7 @@ VS_SnowOut VS_Snow(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
         localUV = float2(corner.x * (extentX / safeR), corner.y);
         halfSeg = halfLen / safeR;
     } else {
-        int snowMode = (int)(uSnowStyle + 0.5);
-        int shapeIdx = (int)(uSnowShape + 0.5);
-        float minSquash = (snowMode == 1 && s.style < 0.92) ? 0.62
-                        : ((snowMode == 0 && shapeIdx != 0 && s.style >= 0.14) ? 0.56 : 0.36);
-        float squashY = lerp(minSquash, 1.0, abs(s.tiltCos));
+        float squashY = snowProjection(s.tiltCos);
         float2 squashed = float2(corner.x, corner.y * squashY);
         float c = cos(s.rotation);
         float sn = sin(s.rotation);
@@ -351,234 +376,37 @@ float4 PS_Snow(VS_SnowOut i) : SV_Target {
         return float4(outRGB, outA);
     }
 
-    if (mode == 1) {
-        float2 p = i.uv;
-        float r = length(p);
-        if (r > 1.0) discard;
-
-        float aa = max(fwidth(r), 1.05 / max(i.radius, 1.8));
-        float twinkle = 0.88 + 0.12 * sin(uTime * 3.2 + i.twinklePhase);
-
-        float shape = 0.0;
-        float rimShade = 0.0;
-        float shadowShape = 0.0;
-        float specBoost = 0.0;
-
-        if (i.style < 0.34) {
-            float softEdge = 1.0 - smoothstep(0.42 - aa, 0.96, r);
-            float core = exp(-r * r * 4.8);
-            float flash = pow(0.5 + 0.5 * sin(uTime * 4.4 + i.twinklePhase * 3.1), 6.0) * step(0.18, i.style);
-            shape = saturate(core * 0.78 + softEdge * 0.48 + flash * exp(-r * r * 9.0) * 0.35);
-            rimShade = smoothstep(0.22, 0.88, r);
-            shadowShape = (1.0 - smoothstep(0.38, 1.0, r)) * 0.22;
-            specBoost = flash * 0.42;
-        } else if (i.style < 0.92) {
-            bool isCluster = (i.style >= 0.78);
-            float s1 = i.style * 23.7;
-            float s2 = i.style * 41.3;
-            float spread = isCluster ? 0.25 : 0.22;
-            float2 o1 = float2(cos(s1), sin(s1)) * spread;
-            float2 o2 = float2(cos(s1 + 1.65), sin(s1 + 1.65)) * (spread * 0.92);
-            float2 o3 = float2(cos(s2 + 3.40), sin(s2 + 3.40)) * (spread * 0.84);
-            float2 o4 = float2(cos(s2 + 5.05), sin(s2 + 5.05)) * (spread * 0.74);
-
-            float d1 = length(p - o1) / (isCluster ? 0.66 : 0.62);
-            float d2 = length(p - o2) / (isCluster ? 0.60 : 0.57);
-            float d3 = length(p - o3) / (isCluster ? 0.56 : 0.52);
-            float d4 = length(p - o4) / (isCluster ? 0.52 : 0.48);
-
-            float puff1 = exp(-d1 * d1 * 2.9) * (1.0 - smoothstep(0.52, 1.0, d1));
-            float puff2 = exp(-d2 * d2 * 3.1) * (1.0 - smoothstep(0.52, 1.0, d2));
-            float puff3 = exp(-d3 * d3 * 3.3) * (1.0 - smoothstep(0.52, 1.0, d3));
-            float puff4 = exp(-d4 * d4 * 3.4) * (1.0 - smoothstep(0.52, 1.0, d4));
-            float centerCore = exp(-r * r * (isCluster ? 3.4 : 4.2)) * (1.0 - smoothstep(0.45, 1.0, r));
-            float outerFluff = isCluster ? (exp(-r * r * 2.2) * (1.0 - smoothstep(0.30, 1.0, r)) * 0.24) : 0.0;
-
-            float env = 1.0 - smoothstep(0.76, 1.0, r);
-            shape = saturate((puff1 * 0.50 + puff2 * 0.44 + puff3 * 0.38 + puff4 * 0.32 + centerCore * 0.50) * env + outerFluff);
-            float volShade = saturate((p.y + 0.55) * 0.55);
-            rimShade = saturate(smoothstep(0.22, 0.88, r) * 0.72 + volShade * 0.28);
-            shadowShape = (1.0 - smoothstep(0.32, 1.0, r)) * (isCluster ? 0.18 : 0.24);
-            specBoost = exp(-pow((abs(i.tiltCos) - 0.72) * 10.0, 2.0)) * 0.16;
-        } else {
-            float angle = atan2(p.y, p.x);
-            const float sector = 1.04719755;
-            float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-            float2 q = float2(cos(a), sin(a)) * r;
-
-            float armW = lerp(0.068, 0.028, saturate(q.x));
-            float d = sdSegment(q, float2(0.0, 0.0), float2(0.86, 0.0)) - armW;
-            float2 b1a = float2(0.34, 0.0);
-            float2 b1b = b1a + float2(0.5, 0.8660254) * 0.26;
-            d = min(d, sdSegment(q, b1a, b1b) - 0.038);
-            float2 b2a = float2(0.58, 0.0);
-            float2 b2b = b2a + float2(0.5, 0.8660254) * 0.18;
-            d = min(d, sdSegment(q, b2a, b2b) - 0.030);
-            d = min(d, q.x - 0.20);
-
-            float crystal = 1.0 - smoothstep(-aa * 0.6, aa * 1.4, d);
-            float softHalo = exp(-r * r * 4.4) * (1.0 - smoothstep(0.45, 1.0, r)) * 0.26;
-            shape = saturate(crystal + softHalo);
-            rimShade = saturate(smoothstep(-aa * 1.4, aa * 1.4, d) * 0.60 + r * 0.35);
-            shadowShape = (1.0 - smoothstep(0.25, 1.0, r)) * 0.18;
-            float facetCatch = exp(-pow((abs(i.tiltCos) - 0.62) * 11.0, 2.0));
-            specBoost = facetCatch * crystal * 0.58;
-        }
-
-        if (shape <= 0.002 && shadowShape <= 0.002) discard;
-
-        float3 coreCol = float3(1.0, 1.0, 1.0);
-        float3 edgeCol = float3(0.78, 0.90, 1.0);
-        float3 col = lerp(coreCol, edgeCol, rimShade * 0.62);
-        col = saturate(col + i.lightCol * 0.56 + float3(1.0, 1.0, 1.0) * specBoost);
-
-        float mainA = saturate(shape * i.alpha * (twinkle + specBoost * 0.25) * uOpacity);
-        float rimA = saturate(shadowShape * i.alpha * uOpacity);
-
-        float3 rimCol = float3(0.46, 0.64, 0.82);
-        float3 outRGB = col * mainA + rimCol * rimA * (1.0 - mainA);
-        float outA = mainA + rimA * (1.0 - mainA);
-        return float4(outRGB, outA);
+    bool storm = mode == 1;
+    int shapeIdx = storm ? 0 : (int)(uSnowShape + 0.5);
+    bool crystal = storm ? i.style >= 0.92 : i.style >= (shapeIdx == 0 ? 0.38 : 0.14);
+    float seed = frac(i.style * 23.17);
+    if (crystal) {
+        return shadeCrystal(i.uv, i.radius, i.tiltCos, shapeIdx, seed, i.alpha, i.lightCol);
     }
-)HLSL";
 
-inline constexpr const char* kOverlayHLSL_Part1a2 = R"HLSL(
-
-    float r = (i.halfSeg > 0.001 && (i.style < 0.38 || i.radius < 4.5))
-        ? sdSegment(i.uv, float2(-i.halfSeg, 0.0), float2(i.halfSeg, 0.0))
-        : length(i.uv);
+    float2 p = i.uv;
+    p.x -= clamp(p.x, -i.halfSeg, i.halfSeg);
+    float r = length(p);
     if (r > 1.0) discard;
 
-    float facetCatch = exp(-pow((abs(i.tiltCos) - 0.56) * 12.0, 2.0));
-    float glintPulse = pow(0.5 + 0.5 * sin(uTime * 3.1 + i.twinklePhase * 2.3), 4.0);
-    float diamondGlint = facetCatch * (0.45 + 0.55 * glintPulse);
-    float twinkle = 0.86 + 0.14 * sin(uTime * 2.6 + i.twinklePhase);
-    float aa = max(fwidth(r), 1.05 / max(i.radius, 2.0));
-
-    int shapeIdx = (int)(uSnowShape + 0.5);
-    float shape = 0.0;
-    float rimShade = 0.0;
-    float shadowShape = 0.0;
-    float specBoost = 0.0;
-
-    if (i.style < 0.14) {
-        float core = exp(-r * r * 10.5);
-        float starX = exp(-abs(i.uv.y) * 14.0) * exp(-abs(i.uv.x) * 3.4);
-        float starY = exp(-abs(i.uv.x) * 14.0) * exp(-abs(i.uv.y) * 3.4);
-        float flash = pow(0.5 + 0.5 * sin(uTime * 4.8 + i.twinklePhase * 3.7), 6.0);
-        float sparkleStar = (starX + starY) * (0.28 + 0.85 * flash) * (1.0 - smoothstep(0.65, 1.0, r));
-        shape = saturate(core * 0.92 + sparkleStar * 0.72);
-        rimShade = smoothstep(0.25, 0.90, r);
-        shadowShape = smoothstep(1.0, 0.35, r) * 0.22;
-        specBoost = flash * 0.55;
-    } else if (shapeIdx == 1 || shapeIdx == 2) {
-        float d = sdSnowShapeByIndex(i.uv, shapeIdx, i.style);
-        float crystal = 1.0 - smoothstep(-aa * 0.65, aa * 1.25, d);
-        float edgeContour = (1.0 - smoothstep(0.0, aa * 3.2 + 0.042, d)) * smoothstep(-aa * 0.7, aa * 1.15, d) * 0.44;
-        if (crystal <= 0.002 && edgeContour <= 0.002) discard;
-
-        float innerDepth = saturate(-d / 0.11);
-        shape = crystal;
-        rimShade = saturate((1.0 - innerDepth) * 0.52 + r * 0.28);
-        shadowShape = edgeContour;
-        specBoost = diamondGlint * crystal * 0.50;
-    } else if (i.style < 0.38 || i.radius < 4.4) {
-        float s1 = i.style * 19.3;
-        float s2 = i.style * 37.1;
-        float2 o1 = float2(cos(s1), sin(s1)) * 0.22;
-        float2 o2 = float2(cos(s1 + 2.15), sin(s1 + 2.15)) * 0.20;
-        float2 o3 = float2(cos(s2 + 4.30), sin(s2 + 4.30)) * 0.16;
-
-        float d1 = length(i.uv - o1) / 0.68;
-        float d2 = length(i.uv - o2) / 0.62;
-        float d3 = length(i.uv - o3) / 0.56;
-        float puff1 = exp(-d1 * d1 * 3.1) * (1.0 - smoothstep(0.55, 1.0, d1));
-        float puff2 = exp(-d2 * d2 * 3.3) * (1.0 - smoothstep(0.55, 1.0, d2));
-        float puff3 = exp(-d3 * d3 * 3.5) * (1.0 - smoothstep(0.55, 1.0, d3));
-        float centerSoft = exp(-r * r * 4.5) * (1.0 - smoothstep(0.45, 1.0, r));
-
-        shape = saturate((puff1 * 0.55 + puff2 * 0.48 + puff3 * 0.42 + centerSoft * 0.52) * (1.0 - smoothstep(0.76, 1.0, r)));
-        rimShade = smoothstep(0.20, 0.90, r);
-        shadowShape = smoothstep(1.0, 0.32, r) * 0.20;
-        specBoost = diamondGlint * 0.18;
-    } else if (i.style < 0.62) {
-        float angle = atan2(i.uv.y, i.uv.x);
-        const float sector = 1.04719755;
-        float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-        float2 q = float2(cos(a), sin(a)) * r;
-
-        float hexEdge = q.x - 0.68;
-        float tipNub = sdSegment(q, float2(0.50, 0.0), float2(0.86, 0.0)) - lerp(0.11, 0.04, saturate((q.x - 0.50) * 2.8));
-        float dOuter = min(hexEdge, tipNub);
-        float plateMask = 1.0 - smoothstep(-aa * 0.7, aa * 1.4, dOuter);
-
-        float dRib = sdSegment(q, float2(0.0, 0.0), float2(0.84, 0.0)) - 0.036;
-        float dRing1 = abs(q.x - 0.34) - 0.032;
-        float dRing2 = abs(q.x - 0.60) - 0.030;
-        float dVein = min(dRib, min(dRing1, dRing2));
-        float veinMask = 1.0 - smoothstep(-aa * 0.6, aa * 1.3, dVein);
-
-        float plateFill = plateMask * (0.48 + 0.28 * smoothstep(0.15, 0.72, r));
-        shape = saturate(max(plateFill, veinMask * plateMask * 0.98) + exp(-r * r * 5.0) * 0.16);
-        rimShade = saturate(0.55 * (1.0 - veinMask) + r * 0.35);
-        shadowShape = smoothstep(1.0, 0.25, r) * 0.18;
-        specBoost = diamondGlint * (0.35 + 0.50 * veinMask);
-    } else {
-        float angle = atan2(i.uv.y, i.uv.x);
-        const float sector = 1.04719755;
-        float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-        float2 q = float2(cos(a), sin(a)) * r;
-
-        float armW = lerp(0.058, 0.024, saturate(q.x));
-        float d = sdSegment(q, float2(0.0, 0.0), float2(0.88, 0.0)) - armW;
-
-        float b1Len = lerp(0.24, 0.34, frac(i.style * 3.7));
-        float2 b1a = float2(0.30, 0.0);
-        float2 b1b = b1a + float2(0.5, 0.8660254) * b1Len;
-        d = min(d, sdSegment(q, b1a, b1b) - 0.034);
-
-        float b2Len = lerp(0.17, 0.25, frac(i.style * 7.1));
-        float2 b2a = float2(0.54, 0.0);
-        float2 b2b = b2a + float2(0.5, 0.8660254) * b2Len;
-        d = min(d, sdSegment(q, b2a, b2b) - 0.028);
-
-        if (i.style > 0.78) {
-            float2 b3a = float2(0.73, 0.0);
-            float2 b3b = b3a + float2(0.5, 0.8660254) * 0.12;
-            d = min(d, sdSegment(q, b3a, b3b) - 0.022);
-            if (i.style > 0.88) {
-                float2 subA = lerp(b1a, b1b, 0.52);
-                float2 subB = subA + float2(0.8660254, 0.5) * 0.10;
-                d = min(d, sdSegment(q, subA, subB) - 0.019);
-            }
-        }
-
-        float hexR = 0.21;
-        float dHex = (i.style > 0.76) ? (abs(q.x - hexR) - 0.032) : (q.x - hexR * 0.88);
-        d = min(d, dHex);
-
-        float crystal = 1.0 - smoothstep(-aa * 0.6, aa * 1.35, d);
-        float softHalo = exp(-r * r * 5.2) * 0.18;
-        shape = saturate(crystal + softHalo);
-        rimShade = saturate(smoothstep(-aa * 1.5, aa * 1.5, d) * 0.68 + r * 0.32);
-        shadowShape = smoothstep(1.0, 0.20, r) * 0.15;
-        specBoost = diamondGlint * crystal * 0.65;
+    // Fine grains in the distance, irregular aggregates nearer the viewer.
+    float focus = smoothstep(0.14, 0.65, i.depth) * (1.0 - i.blurAmount);
+    float aa = 0.65 / max(i.radius, 1.0);
+    float soft = aa + lerp(0.30, 0.10, focus);
+    float dist = r - lerp(0.24, 0.45, seed);
+    if (i.style >= (storm ? 0.34 : 0.14)) {
+        float2 offset = float2(0.29, lerp(-0.25, 0.25, seed));
+        dist = sminPoly(dist, length(p - offset) - 0.24, 0.12);
+        dist = sminPoly(dist, length(p + offset.yx) - 0.19, 0.12);
     }
-
-    float3 coreCol = float3(1.0, 1.0, 1.0);
-    float3 edgeCol = float3(0.72, 0.88, 1.0);
-    float3 rimShadowCol = float3(0.42, 0.60, 0.80);
-
-    float3 col = lerp(coreCol, edgeCol, rimShade * 0.68);
-    col = saturate(col + i.lightCol * (0.48 + 0.24 * rimShade));
-    col = saturate(col + float3(1.0, 1.0, 1.0) * specBoost);
-
-    float mainA = saturate(shape * i.alpha * (twinkle + specBoost * 0.35) * uOpacity);
-    float rimA = saturate(shadowShape * i.alpha * uOpacity);
-
-    float3 outRGB = col * mainA + rimShadowCol * rimA * (1.0 - mainA);
-    float outA = mainA + rimA * (1.0 - mainA);
-    return float4(outRGB, outA);
+    float grain = 1.0 - smoothstep(-soft, soft, dist);
+    float veil = exp(-5.0 * r * r) * (1.0 - smoothstep(0.60, 1.0, r));
+    float shape = lerp(veil, grain, 0.44 + 0.48 * focus);
+    float twinkle = 0.94 + 0.06 * sin(uTime * 2.2 + i.twinklePhase);
+    float3 col = lerp(float3(0.68, 0.79, 0.90), float3(1.0, 1.0, 1.0), shape);
+    col = saturate(col + i.lightCol * 0.20);
+    float a = saturate(shape * i.alpha * twinkle * uOpacity);
+    return float4(col * a, a);
 }
 )HLSL";
 
@@ -602,38 +430,20 @@ float4 PS_Frost(VS_FrostOut i) : SV_Target {
     float x = i.px.x / max(uDpiScale, 0.5);
     float y = i.px.y;
 
-    float wave =
-        0.48 +
-        0.21 * sin(x * 0.021 + uMonitorSeed * 5.1) +
-        0.14 * sin(x * 0.059 + uMonitorSeed * 11.7) +
-        0.09 * sin(x * 0.145 + uMonitorSeed * 2.3) +
-        0.07 * cos(x * 0.285 + uMonitorSeed * 8.9);
-
-    float ridgeH = uFrostHeight * clamp(wave * 0.80, 0.20, 0.96);
+    float sx = x + 131.0 * uMonitorSeed;
+    float shelf = ridgeNoise(sx * 0.012);
+    float lump = ridgeNoise(sx * 0.076);
+    float crust = ridgeNoise(sx * 0.29);
+    float ridgeH = uFrostHeight * (0.18 + 0.33 * shelf + 0.21 * lump + 0.08 * crust);
     float dist = y - ridgeH;
-    float aa = max(fwidth(dist), 1.0);
-    float mask = 1.0 - smoothstep(-aa * 0.6, aa * 1.6, dist);
+    float mask = 1.0 - smoothstep(-0.75, 0.75, dist);
     if (mask <= 0.002) discard;
 
-    float ny = saturate(y / max(ridgeH, 1.0));
-
-    float ly = y / max(uDpiScale, 0.5);
-    float2 grainP = float2(x * 0.30, ly * 0.30);
-    float grain = valueNoise(grainP + uMonitorSeed * 13.0);
-    float sparkle = softSparkle(float2(x, ly), uMonitorSeed + 3.7, 0.18, 0.24, 2.7, 0.0);
-
-    float3 topSnow = float3(0.96, 0.985, 1.0);
-    float3 midFrost = float3(0.84, 0.93, 1.0);
-    float3 iceUnder = float3(0.58, 0.80, 0.97);
-    float3 col = lerp(topSnow, midFrost, smoothstep(0.0, 0.55, ny));
-    col = lerp(col, iceUnder, smoothstep(0.50, 1.0, ny));
-    col = lerp(col, col * 1.06, grain * 0.35);
-    col = saturate(col + float3(0.96, 0.99, 1.0) * (sparkle * 0.30));
-
-    float edgeHighlight = exp(-pow((ny - 0.90) * 11.0, 2.0)) * 0.28;
-    col = saturate(col + edgeHighlight);
-
-    float alpha = mask * lerp(0.90, 0.64, ny) * uOpacity;
+    float grain = valueNoise(float2(sx, y / uDpiScale) * 0.76) - 0.5;
+    float shade = smoothstep(0.10, 1.0, y / ridgeH + 0.12 * grain);
+    float3 col = lerp(float3(0.96, 0.98, 1.0), float3(0.60, 0.74, 0.85), shade);
+    col = saturate(col + 0.10 * grain);
+    float alpha = mask * lerp(0.96, 0.58, shade) * uOpacity;
     return float4(col * alpha, alpha);
 }
 
@@ -671,7 +481,7 @@ struct VS_IcicleOut {
     float3 light2Col : TEXCOORD5;
     float  light2Amt : TEXCOORD6;
     float4 meta      : TEXCOORD7;
-    float2 dyn       : TEXCOORD8;
+    float3 dyn       : TEXCOORD8;
 };
 
 VS_IcicleOut VS_Icicle(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
@@ -698,7 +508,7 @@ VS_IcicleOut VS_Icicle(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
     o.light2Col = ic.light2Col;
     o.light2Amt = ic.light2Amt;
     o.meta = float4(ic.width, ic.broken, ic.crack, ic.alpha);
-    o.dyn = float2(ic.angle, ic.waterRun);
+    o.dyn = float3(ic.angle, ic.waterRun, ic.length);
     return o;
 }
 
@@ -715,31 +525,27 @@ float4 PS_Icicle(VS_IcicleOut i) : SV_Target {
     bool isStub = (broken > 1.5);
     float isDetached = (broken > 0.5 && broken < 1.5) ? 1.0 : 0.0;
 
-    float centerX = (0.068 * sin(t * 5.8 + i.seed * 19.3) + 0.032 * cos(t * 11.7 + i.seed * 7.1)) * pow(t, 0.85);
-
-    float flare = exp(-t * 11.5) * 0.48 * (1.0 - isDetached * 0.92);
-
-    float baseTaper = pow(saturate(1.0 - t), lerp(0.70, 0.86, frac(i.seed * 1.73))) * 0.78;
-    float bulge = 1.0 + 0.07 * exp(-pow((t - lerp(0.26, 0.56, frac(i.seed * 3.1))) * 5.5, 2.0));
-
+    // Uneven layers of frozen runoff, with the tip on the simulated drop path.
+    float lengthPx = i.dyn.z;
+    float height = t * lengthPx / uDpiScale;
+    float z = height + i.seed * 99.0;
+    float bend = ridgeNoise(z * 0.036) - 0.5;
+    float ripple = ridgeNoise(z * 0.14) - 0.5;
+    float centerX = (bend * 0.26 + ripple * 0.065) * 4.0 * t * (1.0 - t);
     float relX = nx - centerX;
-    float ringFreq1 = lerp(16.0, 25.0, frac(i.seed * 2.31));
-    float ringFreq2 = lerp(33.0, 46.0, frac(i.seed * 5.17));
-    float ringsL = 1.0
-        + 0.11 * sin(t * ringFreq1 + i.seed * 6.283) * (1.0 - t * 0.55)
-        + 0.055 * sin(t * ringFreq2 + i.seed * 14.1) * (1.0 - t * 0.35);
-    float ringsR = 1.0
-        + 0.10 * sin(t * (ringFreq1 * 0.92) + i.seed * 9.42 + 0.7) * (1.0 - t * 0.55)
-        + 0.055 * cos(t * (ringFreq2 * 1.05) + i.seed * 11.3) * (1.0 - t * 0.35);
+    float root = exp(-t * 9.0) * (1.0 - isDetached);
+    float taper = pow(saturate(1.0 - t), lerp(0.57, 0.90, frac(i.seed * 1.73)));
+    float hw = (0.90 * taper + 0.36 * root) * (1.0 + 0.18 * ripple + 0.14 * bend);
+    if (isStub) hw = 0.78 + 0.32 * root + 0.10 * ripple;
 
-    float rings = (relX < 0.0) ? ringsL : ringsR;
-    float hw = (baseTaper * bulge + flare) * rings;
-    float tipRound = smoothstep(1.0, 0.925, t);
-    hw *= tipRound;
-
-    float dist = abs(relX) - hw;
-    float aa = max(fwidth(dist), 1.35 / max(pxWidth, 5.0));
-    float mask = 1.0 - smoothstep(-aa * 0.55, aa * 1.25, dist);
+    float tipDist = (1.0 - t) * lengthPx;
+    float tipRadius = min(0.87 * uDpiScale, pxWidth * 0.12);
+    float tip = tipRadius * sqrt(saturate(tipDist / max(tipRadius, 0.01)));
+    float halfWidthPx = lerp(hw * pxWidth * 0.5 + 0.54 * tip, tip, smoothstep(0.92, 1.0, t));
+    float across = relX * pxWidth * 0.5;
+    float dist = abs(across) - halfWidthPx;
+    float aa = max(0.65, fwidth(dist) * 0.55);
+    float mask = 1.0 - smoothstep(-aa, aa, dist);
 
     float snapBevel = 0.0;
     if (isDetached > 0.5) {
@@ -758,39 +564,28 @@ float4 PS_Icicle(VS_IcicleOut i) : SV_Target {
 
     if (mask <= 0.002 || instAlpha <= 0.002) discard;
 
-    float u = clamp(relX / max(hw, 0.015), -1.0, 1.0);
-    float nz = sqrt(saturate(1.0 - u * u));
-    float rippleSlope = 0.16 * cos(t * ringFreq1 + i.seed * 6.283);
-    float facetJitter = (valueNoise(float2(u * 4.0 + i.seed * 3.0, t * 9.0)) - 0.5) * 0.14;
-    float3 N = normalize(float3(u + facetJitter, rippleSlope, nz));
+    float u = clamp(across / max(halfWidthPx, 0.6), -1.0, 1.0);
+    float side = abs(u);
+    float detail = smoothstep(0.8, 2.8, halfWidthPx);
+    float flank = smoothstep(0.35, 0.95, side);
+    float cloud = valueNoise(float2(across / uDpiScale * 0.51, z * 0.12));
+    float frost = exp(-height * 0.11) * (0.62 + 0.56 * cloud) * (1.0 - isDetached * 0.85);
+    float bubbles = smoothstep(0.78, 0.98, valueNoise(float2(across / uDpiScale, z * 0.57)))
+                  * (1.0 - flank) * detail;
 
-    float fresnel = pow(1.0 - nz, 2.1);
-    float3 L = normalize(float3(-0.54 + icAngle * 0.85, -0.32, 0.78));
-    float3 H = normalize(L + float3(0.0, 0.0, 1.0));
-    float specSharp = pow(saturate(dot(N, H)), 38.0);
-    float specBroad = pow(saturate(dot(N, H)), 10.0) * 0.24;
-
-    float leftRefract  = exp(-pow((u + 0.62) * 4.4, 2.0)) * (1.0 - t * 0.30) * 0.68;
-    float rightRefract = exp(-pow((u - 0.72) * 5.2, 2.0)) * (1.0 - t * 0.35) * 0.54;
-    float causticX = -0.14 + 0.12 * sin(t * 9.5 + i.seed * 8.3 + icAngle * 2.5);
-    float innerCaustic = exp(-pow((u - causticX) * 5.6, 2.0)) * (1.0 - t * 0.25) * 0.42;
-
-    float2 bubUV = float2(u * 3.8 + i.seed * 7.3, t * 15.5 + i.seed * 19.1);
-    float2 bubCell = floor(bubUV);
-    float2 bubF = frac(bubUV) - 0.5;
-    float bubRand = hash21(bubCell + float2(i.seed * 11.0, i.seed * 3.7));
-    float2 bubOff = float2(hash21(bubCell + 13.7) - 0.5, hash21(bubCell + 29.3) - 0.5) * 0.55;
-    float2 bd = (bubF - bubOff) * float2(2.3, 1.05);
-    float bubRadius = lerp(0.16, 0.36, frac(bubRand * 17.3));
-    float bubMask = (bubRand > 0.56) ? (1.0 - smoothstep(bubRadius * 0.45, bubRadius, length(bd))) : 0.0;
-    float coreBubbleZone = smoothstep(0.62, 0.10, abs(u)) * smoothstep(0.90, 0.12, t) * (1.0 - isDetached * 0.25);
-    float bubbles = bubMask * coreBubbleZone * 0.55;
-
-    float frostTop = exp(-t * 4.6) * (1.0 - isDetached * 0.70);
-    float microFrost = valueNoise(float2(u * 5.0 + i.seed * 5.0, t * 12.0)) * frostTop;
-
-    float sparkle = softSparkle(float2(u * 1.6, t * 4.8), i.seed + 7.1, 1.0, 0.28, 2.2, icAngle * 6.0)
-                  * (0.4 + 0.6 * fresnel);
+    // A broad shadow beside a narrow reflected strip gives the clear core depth.
+    float turn = sin(icAngle) * 0.42;
+    float flute = -0.46 + turn + 0.26 * bend + 0.11 * ripple;
+    float stripPx = abs(across - halfWidthPx * flute);
+    float stripe = 1.0 - smoothstep(0.0, max(1.05, 0.32 * halfWidthPx), stripPx);
+    float catchLight = smoothstep(0.26, 0.74, cloud + 0.18 * ripple);
+    float reflection = stripe * (0.35 + 0.65 * catchLight) * detail;
+    float edge = 1.0 - smoothstep(0.0, max(1.2, 0.26 * halfWidthPx), abs(dist + 0.66));
+    float rim = edge * lerp(0.60, 0.27, smoothstep(-0.2, 0.2, u)) * (0.75 + 0.75 * ripple);
+    float caustic = (1.0 - smoothstep(0.0, 0.29, abs(u - 0.56 - 0.16 * bend))) * detail;
+    float shade = (1.0 - smoothstep(0.0, 0.38, abs(u - flute - 0.37))) * detail;
+    float glint = pow(saturate(0.5 + 0.5 * sin(uTime * 1.4 + i.shimmer * 6.283 + height * 0.13)), 8.0);
+    glint *= catchLight * (rim + caustic) * 0.34;
 
     float waterBead = 0.0;
     float wetTrail = 0.0;
@@ -806,46 +601,24 @@ float4 PS_Icicle(VS_IcicleOut i) : SV_Target {
         crackLine = exp(-pow((t - crackCurve) * 48.0, 2.0)) * smoothstep(0.0, 0.35, 1.0 - abs(u)) * crack;
     }
 
-    float outerContour = smoothstep(0.76, 1.0, abs(u)) * 0.32;
-
-    float3 clearCore = lerp(float3(0.78, 0.91, 1.0), float3(0.52, 0.78, 0.96), saturate(t * 0.85 + 0.15));
-    float3 col = clearCore;
-    col = lerp(col, float3(0.95, 0.985, 1.0), saturate(frostTop * 0.68 + microFrost * 0.28 + bubbles * 0.72));
-    col = lerp(col, float3(0.38, 0.62, 0.84), outerContour);
-
-    float prismAmt = saturate(specSharp * 0.85 + sparkle * 0.9) * fresnel;
-    float3 prismTint = float3(1.0 + 0.14 * sin(t * 14.0 + i.seed), 1.0, 1.0 + 0.16 * cos(t * 14.0 + i.seed));
-
-    col += float3(0.88, 0.96, 1.0) * (leftRefract * 0.56 + rightRefract * 0.45 + innerCaustic * 0.42 + specBroad + wetTrail);
-    col += prismTint * (specSharp * 0.95 + sparkle * 0.65 + waterBead * 0.88 + snapBevel + crackLine * 0.92);
+    float3 col = lerp(float3(0.59, 0.79, 0.90), float3(0.24, 0.43, 0.56), shade);
+    col = lerp(col, float3(0.89, 0.95, 0.99), saturate(frost + bubbles * 0.56));
+    float through = 0.26 + 0.18 * cloud + 0.17 * flank + 0.14 * shade;
 
     if (uGarlandEnabled > 0.5) {
-        float verticalFade = exp(-t * 0.65);
-        if (i.lightAmt > 0.01) {
-            float leftMask = (smoothstep(0.25, -0.95, u) * 0.75 + fresnel * 0.55 + innerCaustic * 0.65 + bubbles * 0.35) * verticalFade;
-            col += i.lightCol * (i.lightAmt * leftMask * 0.72);
-        }
-        if (i.light2Amt > 0.01) {
-            float rightMask = (smoothstep(-0.25, 0.95, u) * 0.75 + fresnel * 0.50 + innerCaustic * 0.45) * verticalFade;
-            col += i.light2Col * (i.light2Amt * rightMask * 0.68);
-        }
+        float facing = smoothstep(-0.62, 0.62, u);
+        float3 lamp = lerp(i.lightCol * i.lightAmt, i.light2Col * i.light2Amt, facing);
+        float intensity = max(lamp.r, max(lamp.g, lamp.b));
+        float scatter = (0.24 + 0.52 * caustic + 0.17 * flank) * exp(-height * 0.016);
+        col += (lamp - col * intensity * 0.72) * scatter;
+        through += intensity * scatter * 0.21;
     }
 
-    col = saturate(col);
-
-    float opticalDensity = saturate(
-        frostTop * 0.78 +
-        fresnel * 0.72 +
-        bubbles * 0.52 +
-        specSharp * 0.80 +
-        leftRefract * 0.38 +
-        rightRefract * 0.34 +
-        waterBead * 0.55 +
-        snapBevel * 0.55 +
-        crackLine * 0.55
-    );
-    float alpha = lerp(0.38, 0.92, opticalDensity);
-    alpha *= mask * instAlpha * uOpacity;
+    float shine = (reflection + rim + caustic * 0.53 + glint) * (1.0 - 0.26 * isDetached);
+    shine = saturate(shine + wetTrail + waterBead + snapBevel + crackLine);
+    col = lerp(saturate(col), float3(0.99, 1.0, 1.0), shine);
+    float density = saturate(through + 0.46 * frost + 0.35 * bubbles + 0.59 * shine);
+    float alpha = density * mask * instAlpha * uOpacity;
 
     return float4(col * alpha, alpha);
 }
@@ -978,7 +751,8 @@ float4 PS_Wire(VS_WireOut i) : SV_Target {
     float snowA = 0.0;
     float3 snowCol = float3(0.96, 0.985, 1.0);
     if (i.snowAmt > 0.03) {
-        float lump = 0.55 + 0.28 * sin(i.uCoord * 0.16 + uMonitorSeed * 4.1) + 0.17 * cos(i.uCoord * 0.43 + uMonitorSeed * 9.7);
+        float x = i.uCoord + uMonitorSeed * 131.0;
+        float lump = 0.12 + 0.67 * ridgeNoise(x * 0.067) + 0.21 * ridgeNoise(x * 0.35);
         float snowH = i.snowAmt * lump * 3.6 * uDpiScale;
         if (snowH > 0.35 * uDpiScale) {
             float topY = -halfW - snowH;
@@ -986,7 +760,7 @@ float4 PS_Wire(VS_WireOut i) : SV_Target {
             float sTop = smoothstep(topY - aa * 0.9, topY + aa * 0.9, i.dist);
             float sBot = 1.0 - smoothstep(botY - aa * 0.8, botY + aa * 0.9, i.dist);
             float ny = saturate((i.dist - topY) / max(botY - topY, 0.5));
-            snowCol = lerp(float3(1.0, 1.0, 1.0), float3(0.76, 0.88, 0.98), ny * 0.75);
+            snowCol = lerp(float3(0.99, 1.0, 1.0), float3(0.65, 0.77, 0.87), ny * ny);
             snowA = sTop * sBot * saturate(i.snowAmt * 1.15) * 0.92 * uOpacity;
         }
     }
@@ -1226,25 +1000,28 @@ float4 PS_SnowCap(VS_SnowCapOut i) : SV_Target {
     float air = saturate(i.dyn.x);
     float crum = saturate(i.dyn.y);
 
-    float micro = (0.48 * sin(lx * 0.23 + i.seed * 7.1) + 0.30 * cos(lx * 0.53 + i.seed * 13.7)) * uDpiScale;
-    float snowH = max(0.0, h + micro * smoothstep(0.6 * uDpiScale, 4.5 * uDpiScale, h));
+    if (h < 0.10 * uDpiScale) discard;
 
-    if (snowH < 0.14 * uDpiScale) discard;
+    float x = lx + i.seed * 131.0;
+    float drift = ridgeNoise(x * 0.055);
+    float tufts = ridgeNoise(x * 0.21);
+    float powder = ridgeNoise(x * 0.63);
+    float micro = (drift - 0.5) * 2.4 + (tufts - 0.5) * 1.28 + (powder - 0.5) * 0.66;
+    float snowH = h + micro * uDpiScale * smoothstep(0.3, 5.0, h / uDpiScale);
+    float presence = smoothstep(0.10, 1.45, snowH / uDpiScale);
 
-    float presence = smoothstep(0.18 * uDpiScale, 3.0 * uDpiScale, snowH);
-    float drapeWeight = lerp(0.18, 1.0, smoothstep(1.6 * uDpiScale, 6.0 * uDpiScale, snowH));
-    float scallop = 0.50 + 0.50 * sin(lx * 0.14 + i.seed * 4.3);
-    float drapeWave = 0.62 + 0.38 * (scallop * 0.72 + 0.28 * cos(lx * 0.31 + i.seed * 9.7));
-    float lip = i.overhang * presence * drapeWeight * drapeWave * i.edgeFade;
-
-    float airBottomWave = 0.56 + 0.44 * (0.65 * sin(lx * 0.24 + i.seed * 11.3) + 0.35 * cos(lx * 0.51 + i.seed * 5.1));
+    // Thin deposits rest flat. Only deep accumulations roll over the edge.
+    float drape = smoothstep(3.0, 11.0, snowH / uDpiScale);
+    float sag = ridgeNoise(x * 0.085 + 41.0);
+    float lip = i.overhang * (0.065 + drape * (0.23 + 0.68 * sag)) * presence * i.edgeFade;
+    float airBottomWave = 0.28 + 0.46 * sag + 0.26 * tufts;
     float airLip = max(lip * 0.85, (2.2 * uDpiScale + snowH * 0.17) * presence * airBottomWave * i.edgeFade);
     float effLip = lerp(lip, airLip, air);
 
     float topEdgeY = i.baseY - snowH;
     float botEdgeY = i.baseY + effLip;
 
-    float aa = max(0.95, 0.85 * uDpiScale) * lerp(1.0, 2.0, crum);
+    float aa = max(0.68, 0.38 * uDpiScale) * lerp(1.0, 2.0, crum);
     float topMask = smoothstep(topEdgeY - aa, topEdgeY + aa, i.px.y);
     float botMask = 1.0 - smoothstep(botEdgeY - aa, botEdgeY + aa, i.px.y);
     float bodyMask = topMask * botMask * presence * i.edgeFade;
@@ -1254,10 +1031,7 @@ float4 PS_SnowCap(VS_SnowCapOut i) : SV_Target {
 
     float crumbleMask = 1.0;
     if (crum > 0.01) {
-        float n1 = 0.5 + 0.5 * sin(lx * 0.38 + ly * 0.29 + i.seed * 17.3);
-        float n2 = 0.5 + 0.5 * cos(lx * 0.83 - ly * 0.61 + i.seed * 9.1);
-        float n3 = 0.5 + 0.5 * sin((lx + ly) * 1.25 + i.seed * 23.7);
-        float cNoise = n1 * 0.52 + n2 * 0.31 + n3 * 0.17;
+        float cNoise = valueNoise(float2(x, ly) * 0.32);
         float coreResist = saturate(min(ny, 1.0 - ny) * 2.2) * presence;
         float cut = crum * 1.15 - coreResist * 0.34;
         crumbleMask = smoothstep(cut - 0.18, cut + 0.22, cNoise);
@@ -1265,61 +1039,36 @@ float4 PS_SnowCap(VS_SnowCapOut i) : SV_Target {
 
     bodyMask *= crumbleMask;
 
-    float shadowDepth = 3.8 * uDpiScale;
+    float shadowDepth = lerp(1.5, 3.8, drape) * uDpiScale;
     float dShadow = i.px.y - botEdgeY;
     float shadowMask = smoothstep(-aa, aa * 0.6, dShadow) * (1.0 - smoothstep(0.0, shadowDepth, dShadow));
     shadowMask *= presence * i.edgeFade * (1.0 - saturate(air * 1.4));
 
-    float dTop = i.px.y - topEdgeY;
-    float topOutline = exp(-pow((dTop + 0.35 * uDpiScale) / max(1.15 * uDpiScale, 1.0), 2.0)) * presence * i.edgeFade;
-    topOutline *= crumbleMask * lerp(1.0, 0.52, air) * (1.0 - crum * 0.72);
+    float dTop = (i.px.y - topEdgeY) / uDpiScale;
+    float topOutline = (1.0 - smoothstep(0.0, 0.94, abs(dTop))) * presence * i.edgeFade * crumbleMask;
 
-    float powderAura = 0.0;
-    if (air > 0.01) {
-        float distOutside = max(0.0, max(topEdgeY - i.px.y, i.px.y - botEdgeY));
-        powderAura = exp(-pow(distOutside / max((2.6 + 2.8 * crum) * uDpiScale, 1.0), 2.0))
-                   * presence * i.edgeFade * air * (0.20 + 0.24 * crum) * (0.55 + 0.45 * crumbleMask);
-    }
+    if (bodyMask <= 0.002 && shadowMask <= 0.002 && topOutline <= 0.002) discard;
 
-    if (bodyMask <= 0.002 && shadowMask <= 0.002 && topOutline <= 0.002 && powderAura <= 0.002) discard;
+    float grain = valueNoise(float2(x, ly) * 0.85) - 0.5;
+    float pack = valueNoise(float2(x * 0.092, ly * 0.29));
+    float face = ny + (pack - 0.5) * 0.26 + grain * 0.14;
+    float shade = smoothstep(0.32, 1.04, face) * (1.0 - 0.36 * air);
+    float3 snowCol = lerp(float3(0.96, 0.98, 1.00), float3(0.64, 0.76, 0.87), shade);
+    float crest = 1.0 - smoothstep(0.25, 2.2, dTop);
+    snowCol += 0.06 * crest + 0.09 * grain + slopeShade * (1.0 - ny) * 0.18;
+    snowCol += i.light.rgb * (0.13 + 0.10 * shade);
+    float sparkle = softSparkle(float2(lx, ly), i.seed, 0.22, 0.14, 1.8, 0.0);
+    snowCol = saturate(snowCol + sparkle * 0.28 * (1.0 - crum));
 
-    float3 crestCol = float3(1.00, 1.00, 1.00);
-    float3 midCol   = float3(0.94, 0.975, 1.00);
-    float3 underCol = lerp(float3(0.72, 0.85, 0.96), float3(0.82, 0.91, 0.99), air * 0.62);
-
-    float3 snowCol = lerp(crestCol, midCol, smoothstep(0.0, 0.42, ny));
-    snowCol = lerp(snowCol, underCol, smoothstep(0.45, 1.0, ny));
-
-    snowCol = lerp(snowCol, float3(0.84, 0.92, 0.99), saturate(slopeShade * 0.28) * (1.0 - ny * 0.5));
-    float ridgeLight = exp(-pow((ny - 0.14) * 5.0, 2.0)) * (0.12 + saturate(-slopeShade) * 0.08);
-    snowCol = saturate(snowCol + ridgeLight);
-
-    if (uGarlandEnabled > 0.5) {
-        float topWash = (1.0 - ny * 0.65) * 0.34;
-        snowCol = saturate(snowCol + i.light.rgb * topWash);
-    }
-
-    float sparkle = softSparkle(float2(lx, ly), i.seed, 0.19, 0.24, 2.8, 0.0);
-    float sparkleVis = (1.0 - crum * 0.45) * (1.0 - smoothstep(0.76, 1.0, ny) * 0.45);
-    snowCol = saturate(snowCol + float3(0.96, 0.99, 1.0) * (sparkle * 0.30 * sparkleVis));
-
-    float botContour = smoothstep(0.80, 1.0, ny) * lerp(0.18, 0.09, air);
-    snowCol = lerp(snowCol, float3(0.58, 0.76, 0.92), botContour);
-
-    float bodyA = saturate(bodyMask * lerp(0.95, 0.90, ny) * i.alpha * uOpacity);
-    float outlineA = saturate(topOutline * 0.34 * i.alpha * uOpacity);
+    float bodyA = saturate(bodyMask * lerp(0.99, 0.92, ny) * i.alpha * uOpacity);
+    float outlineA = saturate(topOutline * 0.24 * i.alpha * uOpacity);
     float shadowA = saturate(shadowMask * 0.24 * i.alpha * uOpacity);
-    float auraA = saturate(powderAura * i.alpha * uOpacity);
 
-    float3 outlineCol = float3(0.56, 0.74, 0.90);
+    float3 outlineCol = float3(0.39, 0.51, 0.65);
     float3 shadowCol  = float3(0.10, 0.18, 0.32);
-    float3 auraCol    = float3(0.92, 0.96, 1.00);
 
     float3 bgRGB = outlineCol * outlineA + shadowCol * shadowA * (1.0 - outlineA);
     float  bgA   = outlineA + shadowA * (1.0 - outlineA);
-
-    bgRGB = auraCol * auraA + bgRGB * (1.0 - auraA);
-    bgA   = auraA + bgA * (1.0 - auraA);
 
     float3 outRGB = snowCol * bodyA + bgRGB * (1.0 - bodyA);
     float  outA   = bodyA + bgA * (1.0 - bodyA);
@@ -1396,9 +1145,10 @@ float4 PS_Debris(VS_DebrisOut i) : SV_Target {
         float mistiness = saturate(i.tint + styleSoft * 0.55);
 
         if (mistiness > 0.62) {
-            float mist = exp(-r0 * r0 * lerp(3.4, 2.4, mistiness)) * (1.0 - smoothstep(0.32, 1.0, r0));
-            if (mist <= 0.002) discard;
-            float aMist = saturate(mist * lerp(0.56, 0.38, mistiness) * i.alpha * uOpacity);
+            float dust = valueNoise(p * 4.0 + i.seed * 17.0);
+            float mist = exp(-r0 * r0 * 3.2) * (1.0 - smoothstep(0.32, 1.0, r0));
+            float grains = smoothstep(0.56, 0.88, dust) * (1.0 - smoothstep(0.28, 0.93, r0));
+            float aMist = saturate((0.18 * mist + 0.46 * grains) * i.alpha * uOpacity);
             float3 mistCol = lerp(float3(0.98, 0.995, 1.0), float3(0.76, 0.89, 1.0), r0 * 0.65);
             return float4(mistCol * aMist, aMist);
         }
@@ -1449,13 +1199,14 @@ float4 PS_Debris(VS_DebrisOut i) : SV_Target {
 
 inline constexpr const char* kOverlayHLSL_Part3c = R"HLSL(
 Texture2D<float> gFrostMeltTex : register(t0);
+Texture2DArray<float> gFrostPattern : register(t1);
 SamplerState gLinearClamp : register(s0);
 
 struct VS_CornerFrostOut {
     float4 pos       : SV_Position;
-    float2 px        : TEXCOORD0;
+    float2 localPx   : TEXCOORD0;
     float2 localNorm : TEXCOORD1;
-    float  cornerId  : TEXCOORD2;
+    nointerpolation uint cornerId : TEXCOORD2;
 };
 
 VS_CornerFrostOut VS_CornerFrost(uint vid : SV_VertexID) {
@@ -1483,156 +1234,55 @@ VS_CornerFrostOut VS_CornerFrost(uint vid : SV_VertexID) {
 
     VS_CornerFrostOut o;
     o.pos = float4(PixelToNDC(px), 0.0, 1.0);
-    o.px = px;
+    // Keep the crystal field stationary as the wide patch grows and shrinks.
+    o.localPx = uv * float2(patchW, patchH) * float2(310.0, 230.0) / float2(baseW, baseH);
     o.localNorm = uv;
-    o.cornerId = (float)cornerIdx;
+    o.cornerId = cornerIdx;
     return o;
 }
 
-float2 voronoiIceCrystal(float2 p) {
-    float2 n = floor(p);
-    float2 f = frac(p);
-    float f1 = 8.0;
-    float f2 = 8.0;
-    float bestId = 0.5;
-    [unroll]
-    for (int j = -1; j <= 1; ++j) {
-        [unroll]
-        for (int k = -1; k <= 1; ++k) {
-            float2 g = float2((float)k, (float)j);
-            float2 id = n + g;
-            float2 o = float2(hash21(id), hash21(id + float2(37.1, 17.3)));
-            float2 r = g + o - f;
-            float d = dot(r, r);
-            if (d < f1) {
-                f2 = f1;
-                f1 = d;
-                bestId = hash21(id + float2(11.7, 53.9));
-            } else if (d < f2) {
-                f2 = d;
-            }
-        }
-    }
-    return float2(sqrt(f2) - sqrt(f1), bestId);
-}
-
-float ridgedFrostFbm(float2 p) {
-    float sum = 0.0;
-    float amp = 0.52;
-    float2x2 rot = float2x2(0.80, -0.60, 0.60, 0.80);
-    for (int k = 0; k < 4; ++k) {
-        float n = valueNoise(p);
-        float ridge = 1.0 - abs(n * 2.0 - 1.0);
-        sum += amp * (ridge * ridge);
-        p = mul(rot, p) * 2.08 + float2(13.7, 29.1);
-        amp *= 0.48;
-    }
-    return sum;
-}
-
 float4 PS_CornerFrost(VS_CornerFrostOut i) : SV_Target {
-    if (uCornerFrost <= 0.005) discard;
-
+    float2 p = i.localPx;
     float2 cUV = i.localNorm;
-    float qDist = length(cUV * float2(1.0, 1.06)) + min(cUV.x, cUV.y) * 0.42;
-    if (qDist > 1.04) discard;
+    float2 base = p / float2(310.0, 230.0);
+    float distance = length(base) + min(base.x, base.y) * 0.38;
+    float reach = 0.06 + 0.94 * uCornerFrost;
+    if (distance > reach + 0.14) discard;
 
-    float baseW = min(310.0 * uDpiScale, uScreenSize.x * 0.28);
-    float baseH = min(230.0 * uDpiScale, uScreenSize.y * 0.28);
-    float wideW = min(560.0 * uDpiScale, uScreenSize.x * 0.44);
-    float wideH = min(410.0 * uDpiScale, uScreenSize.y * 0.44);
-    float patchW = (uCornerWide > 0.5) ? wideW : baseW;
-    float patchH = (uCornerWide > 0.5) ? wideH : baseH;
+    float seed = uMonitorSeed * 37.8 + i.cornerId * 67.1;
+    float patches = fbm3(p * 0.036 + seed);
+    float grain = valueNoise(p * 0.64 + seed);
+    float front = reach - distance + 0.22 * (patches - 0.44);
+    float growth = smoothstep(-0.02, 0.23, front) * (1.0 - smoothstep(0.88, 1.0, max(cUV.x, cUV.y)));
+    if (growth < 0.002) discard;
 
-    float2 cornerPx = cUV * float2(patchW, patchH);
-    float2 bUV = cornerPx / max(float2(baseW, baseH), float2(1.0, 1.0));
-    float dCorner = length(bUV * float2(1.0, 1.06)) + min(bUV.x, bUV.y) * 0.42;
-
-    float2 seedOff = float2(
-        hash11(i.cornerId * 13.7 + uMonitorSeed * 3.1) * 90.0,
-        hash11(i.cornerId * 27.3 + uMonitorSeed * 7.7) * 90.0
-    );
-    float2 lp = cornerPx / max(uDpiScale, 0.5);
-
-    float rad = max(length(lp), 1.0);
-    float2 radDir = lp / rad;
-    float2 warp = float2(
-        fbm3(lp * 0.024 + seedOff) - 0.5,
-        fbm3(lp * 0.024 + seedOff + float2(19.4, 7.2)) - 0.5
-    );
-    float2 fernCoord = lp * 0.030 - radDir * 1.15 + warp * 1.35 + seedOff;
-
-    float veins = ridgedFrostFbm(fernCoord);
-    float fineVeins = ridgedFrostFbm(lp * 0.074 + warp * 1.85 + seedOff * 1.7);
-    float frostGrain = fbm3(lp * 0.16 + warp * 1.4 + seedOff * 2.3);
-
-    float2 vor1 = voronoiIceCrystal(lp * 0.056 + warp * 1.05 + seedOff * 0.6);
-    float2 vor2 = voronoiIceCrystal(lp * 0.125 + warp * 1.35 + seedOff);
-    float crystalRidge = exp(-vor1.x * 5.8) * 0.62 + exp(-vor2.x * 6.5) * 0.38;
-    float facetPlate = (0.35 + 0.65 * vor1.y) * (0.55 + 0.45 * vor2.y);
-
-    float frostTex = saturate(veins * 0.46 + fineVeins * 0.28 + facetPlate * 0.28 + frostGrain * 0.18 + crystalRidge * 0.18);
-
-    float maxReach = 0.16 + 0.70 * uCornerFrost;
-    float rawEnv = (maxReach - dCorner) * 1.46;
-    float cappedEnv = (rawEnv > 0.98) ? (0.98 + (rawEnv - 0.98) * 0.22) : rawEnv;
-    float quadTaper = smoothstep(0.86, 1.02, qDist) * 1.15;
-    float rawFrost = cappedEnv + (frostTex - 0.54) * 0.92 - quadTaper;
+    uint layer = (i.cornerId + (uint)(uMonitorSeed * 7.0)) & 3;
+    float3 uv = float3(p / float2(560.0, 410.0), layer);
+    float needles = gFrostPattern.Sample(gLinearClamp, uv);
+    float scatter = gFrostPattern.SampleLevel(gLinearClamp, uv, 3.0);
 
     float melt = 0.0;
     if (uHasMeltMap > 0.5) {
-        int cid = (int)(i.cornerId + 0.5);
-        float qx = ((cid & 1) != 0) ? 0.5 : 0.0;
-        float qy = ((cid & 2) != 0) ? 0.5 : 0.0;
+        float2 offset = float2(i.cornerId & 1, i.cornerId >> 1) * 0.5;
         float2 halfTex = float2(0.5 / 192.0, 0.5 / 144.0);
-        float2 qSize   = float2(0.5, 0.5) - halfTex * 2.0;
-        float2 meltUV  = float2(qx, qy) + halfTex + saturate(cUV) * qSize;
+        float2 meltUV = offset + halfTex + cUV * (0.5 - 2.0 * halfTex);
         melt = gFrostMeltTex.SampleLevel(gLinearClamp, meltUV, 0.0);
     }
 
-    float meltPower = melt * (1.76 + (1.0 - veins) * 0.38);
-    float meltedFrost = rawFrost - meltPower;
+    // Wisps thaw first. The dense spine stays wet for a short time.
+    float ice = 0.18 + 0.28 * needles + 0.11 * patches + 0.07 * grain - melt;
+    float frozen = smoothstep(-0.07, 0.18, ice);
+    float wet = (1.0 - smoothstep(0.0, 0.10, abs(ice))) * smoothstep(0.07, 0.29, melt);
 
-    float meltSoft = smoothstep(0.0, 0.45, melt);
-    float localMeltFrac = saturate(meltPower / max(rawFrost, 0.22));
-    float thawFade = (1.0 - localMeltFrac * 0.58) * (1.0 - 0.36 * smoothstep(0.0, 0.88, localMeltFrac));
-
-    float wetRim = exp(-pow((meltedFrost - 0.06) * 5.2, 2.0))
-                 * smoothstep(0.06, 0.38, melt)
-                 * smoothstep(0.02, 0.16, rawFrost)
-                 * smoothstep(0.98, 0.14, qDist);
-
-    if (meltedFrost <= 0.0 && wetRim <= 0.004) discard;
-
-    float fadeLo  = lerp(0.01, 0.0, meltSoft);
-    float fadeTop = lerp(0.24, 0.48, meltSoft);
-    float edgeFade = smoothstep(fadeLo, fadeTop, meltedFrost);
-    float sheetFill = edgeFade * (0.36 + 0.64 * facetPlate) * (0.45 + 0.55 * frostGrain)
-                    * lerp(1.0, 0.72, smoothstep(0.0, 0.65, localMeltFrac));
-    float plumeStructure = edgeFade * smoothstep(0.28, 0.84, veins * 0.65 + fineVeins * 0.45);
-    float crystalHighlights = edgeFade * crystalRidge * (0.38 + 0.62 * smoothstep(0.08, 0.45, meltedFrost));
-    float apexFrost = smoothstep(0.20, 0.80, meltedFrost) * smoothstep(0.62, 0.0, dCorner) * 0.42;
-    float frostMask = saturate(sheetFill * 0.48 + plumeStructure * 0.40 + crystalHighlights * 0.32 + apexFrost) * thawFade;
-
-    float sparkle = softSparkle(lp, i.cornerId * 17.3 + uMonitorSeed * 5.7, 0.20, 0.22, 2.4, 0.0)
-                  * smoothstep(0.04, 0.30, meltedFrost)
-                  * thawFade;
-
-    float3 glacialTint = float3(0.75, 0.90, 1.0);
-    float3 frostWhite  = float3(0.97, 0.995, 1.0);
-    float3 col = lerp(glacialTint, frostWhite, saturate(facetPlate * 0.55 + fineVeins * 0.45 + apexFrost * 0.45));
-    col = saturate(col + float3(1.0, 1.0, 1.0) * (sparkle * 0.80 + crystalHighlights * 0.24 + wetRim * 0.32));
-
-    float outerContour = smoothstep(0.26, 0.02, meltedFrost) * 0.26 * (1.0 - meltSoft * 0.70);
-    col = lerp(col, float3(0.54, 0.76, 0.94), outerContour);
-
-    float frostA = saturate(frostMask * 0.54 * uOpacity);
-    float wetA   = saturate(wetRim * 0.24 * uOpacity);
-    float outA   = saturate(frostA + wetA * (1.0 - frostA));
-    if (outA <= 0.002) discard;
-
-    float3 outRGB = col * frostA + float3(0.90, 0.97, 1.0) * wetA * (1.0 - frostA);
-    return float4(outRGB, outA);
+    float edge = min(p.x, p.y);
+    float rime = exp(-edge * 0.055) * (0.03 + 0.22 * patches) + 0.08 * exp(-distance * 4.0);
+    float body = needles * (0.42 + 0.27 * grain) + scatter * (0.22 + 0.20 * patches);
+    float glint = smoothstep(0.76, 0.96, grain) * (0.5 + 0.5 * sin(uTime * 1.6 + seed + p.x * 0.18));
+    float frost = body + rime * (0.54 + 0.76 * grain) + glint * (needles + rime) * 0.55;
+    float3 color = lerp(float3(0.58, 0.74, 0.87), float3(0.97, 0.99, 1.0),
+                        saturate(needles * 1.35 + scatter + glint + wet));
+    float alpha = saturate(frost * frozen + wet * (0.60 * rime + 0.42 * body)) * growth * uOpacity;
+    return float4(color * alpha, alpha);
 }
 )HLSL";
 
@@ -1698,7 +1348,7 @@ VS_ClickOut VS_ClickParticle(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
         halfSeg = hSeg / glowR;
         outRadius = glowR;
     } else if (p.kind > 2.5 && p.kind < 3.5) {
-        float squashY = lerp(0.38, 1.0, abs(p.tiltCos));
+        float squashY = snowProjection(p.tiltCos);
         float2 squashed = float2(corner.x, corner.y * squashY);
         float c = cos(p.rotation);
         float s = sin(p.rotation);
@@ -1855,114 +1505,11 @@ float4 PS_ClickParticle(VS_ClickOut i) : SV_Target {
         }
     }
 
-    // Kind 3: Detailed 6-ray dendritic & stellar snowflake crystal
-)HLSL";
-
-inline constexpr const char* kOverlayHLSL_Part4b = R"HLSL(
+    // Kind 3: snowflake burst
     if (i.kind < 3.5) {
-        float r = length(i.uv);
-        if (r > 1.0) discard;
-
-        float aa = max(fwidth(r), 1.05 / max(i.radius, 2.0));
-        float facetCatch = exp(-pow((abs(i.tiltCos) - 0.56) * 11.0, 2.0));
-        float glintPulse = pow(0.5 + 0.5 * sin(uTime * 3.8 + i.seed * 6.283), 4.0);
-        float diamondGlint = facetCatch * (0.45 + 0.55 * glintPulse);
-
-        float angle = atan2(i.uv.y, i.uv.x);
-        const float sector = 1.04719755;
-        float a = abs(frac(angle / sector + 0.5) * sector - sector * 0.5);
-        float2 q = float2(cos(a), sin(a)) * r;
-
-        float shape = 0.0;
-        float rimShade = 0.0;
-        float shadowShape = 0.0;
-        float specBoost = 0.0;
-
-        int snowMode = (int)(uSnowStyle + 0.5);
-        int shapeIdx = (int)(uSnowShape + 0.5);
-        if (snowMode == 0 && (shapeIdx == 1 || shapeIdx == 2)) {
-            float d = sdSnowShapeByIndex(i.uv, shapeIdx, i.seed);
-            float crystal = 1.0 - smoothstep(-aa * 0.65, aa * 1.25, d);
-            float softHalo = exp(-r * r * 5.2) * 0.14;
-            shape = saturate(crystal + softHalo);
-            float innerDepth = saturate(-d / 0.11);
-            rimShade = saturate((1.0 - innerDepth) * 0.55 + r * 0.30);
-            float edgeContour = (1.0 - smoothstep(0.0, aa * 3.6 + 0.04, d)) * smoothstep(-aa * 0.8, aa * 1.3, d) * 0.54;
-            shadowShape = max(edgeContour, smoothstep(1.0, 0.22, r) * 0.18);
-            specBoost = diamondGlint * crystal * 0.58;
-        } else if (i.extra < 0.62) {
-            // Hexagonal stellar ice plate
-            float hexEdge = q.x - 0.68;
-            float tipNub = sdSegment(q, float2(0.50, 0.0), float2(0.88, 0.0)) - lerp(0.11, 0.038, saturate((q.x - 0.50) * 2.8));
-            float dOuter = min(hexEdge, tipNub);
-            float plateMask = 1.0 - smoothstep(-aa * 0.7, aa * 1.35, dOuter);
-
-            float dRib = sdSegment(q, float2(0.0, 0.0), float2(0.86, 0.0)) - 0.038;
-            float dRing1 = abs(q.x - 0.34) - 0.032;
-            float dRing2 = abs(q.x - 0.60) - 0.030;
-            float dVein = min(dRib, min(dRing1, dRing2));
-            float veinMask = 1.0 - smoothstep(-aa * 0.6, aa * 1.25, dVein);
-
-            float plateFill = plateMask * (0.50 + 0.28 * smoothstep(0.14, 0.72, r));
-            shape = saturate(max(plateFill, veinMask * plateMask * 0.98) + exp(-r * r * 5.0) * 0.18);
-            rimShade = saturate(0.52 * (1.0 - veinMask) + r * 0.36);
-            float edgeContour = (1.0 - smoothstep(0.0, aa * 3.8, dOuter)) * smoothstep(-aa * 0.8, aa * 1.5, dOuter) * 0.52;
-            shadowShape = max(edgeContour, smoothstep(1.0, 0.22, r) * 0.26);
-            specBoost = diamondGlint * (0.38 + 0.52 * veinMask);
-        } else {
-            // Ornate 6-ray dendritic crystal
-            float armW = lerp(0.060, 0.025, saturate(q.x));
-            float d = sdSegment(q, float2(0.0, 0.0), float2(0.90, 0.0)) - armW;
-
-            float b1Len = lerp(0.25, 0.36, frac(i.seed * 3.7));
-            float2 b1a = float2(0.30, 0.0);
-            float2 b1b = b1a + float2(0.5, 0.8660254) * b1Len;
-            d = min(d, sdSegment(q, b1a, b1b) - 0.035);
-
-            float b2Len = lerp(0.18, 0.26, frac(i.seed * 7.1));
-            float2 b2a = float2(0.55, 0.0);
-            float2 b2b = b2a + float2(0.5, 0.8660254) * b2Len;
-            d = min(d, sdSegment(q, b2a, b2b) - 0.029);
-
-            if (i.extra > 0.78) {
-                float2 b3a = float2(0.74, 0.0);
-                float2 b3b = b3a + float2(0.5, 0.8660254) * 0.13;
-                d = min(d, sdSegment(q, b3a, b3b) - 0.022);
-                if (i.extra > 0.88) {
-                    float2 subA = lerp(b1a, b1b, 0.52);
-                    float2 subB = subA + float2(0.8660254, 0.5) * 0.10;
-                    d = min(d, sdSegment(q, subA, subB) - 0.019);
-                }
-            }
-
-            float hexR = 0.21;
-            float dHex = (i.extra > 0.76) ? (abs(q.x - hexR) - 0.032) : (q.x - hexR * 0.88);
-            d = min(d, dHex);
-
-            float crystal = 1.0 - smoothstep(-aa * 0.6, aa * 1.35, d);
-            float softHalo = exp(-r * r * 4.8) * 0.20;
-            shape = saturate(crystal + softHalo);
-            rimShade = saturate(smoothstep(-aa * 1.5, aa * 1.5, d) * 0.68 + r * 0.32);
-            float edgeContour = (1.0 - smoothstep(0.0, aa * 3.8, d)) * smoothstep(-aa * 0.8, aa * 1.5, d) * 0.55;
-            shadowShape = max(edgeContour, smoothstep(1.0, 0.20, r) * 0.24);
-            specBoost = diamondGlint * crystal * 0.68;
-        }
-
-        float3 coreCol = float3(1.0, 1.0, 1.0);
-        float3 edgeCol = float3(0.68, 0.86, 1.0);
-        float3 rimShadowCol = float3(0.30, 0.54, 0.80);
-
-        float3 col = lerp(coreCol, edgeCol, rimShade * 0.66);
-        col = saturate(col + i.color * (0.52 + 0.22 * rimShade));
-        col = saturate(col + float3(1.0, 1.0, 1.0) * specBoost);
-
-        float mainA = saturate(shape * i.alpha * (0.94 + specBoost * 0.32) * uOpacity);
-        float rimA  = saturate(shadowShape * i.alpha * uOpacity);
-
-        float3 outRGB = col * mainA + rimShadowCol * rimA * (1.0 - mainA);
-        float  outA   = mainA + rimA * (1.0 - mainA);
-        if (outA <= 0.002) discard;
-        return float4(outRGB, outA);
+        int shapeIdx = uSnowStyle < 0.5 ? (int)(uSnowShape + 0.5) : 0;
+        float seed = lerp(frac(i.seed), i.extra, 0.35);
+        return shadeCrystal(i.uv, i.radius, i.tiltCos, shapeIdx, seed, i.alpha, i.color);
     }
 
     // Kind 4: Frost diamond dust & soft glacial mist puff
@@ -2007,8 +1554,6 @@ inline std::string GetOverlayHLSL() {
     src.append("\n");
     src.append(kOverlayHLSL_Part1_Snow);
     src.append("\n");
-    src.append(kOverlayHLSL_Part1a2);
-    src.append("\n");
     src.append(kOverlayHLSL_Part1b);
     src.append("\n");
     src.append(kOverlayHLSL_Part2);
@@ -2020,8 +1565,6 @@ inline std::string GetOverlayHLSL() {
     src.append(kOverlayHLSL_Part3c);
     src.append("\n");
     src.append(kOverlayHLSL_Part4);
-    src.append("\n");
-    src.append(kOverlayHLSL_Part4b);
     return src;
 }
 

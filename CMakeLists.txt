@@ -14,6 +14,7 @@ add_executable(WinterOverlay WIN32
     src/window_tracker.cpp
     src/scene.cpp
     src/renderer.cpp
+    src/frost_pattern.cpp
     src/sound.cpp
     resources/app.rc
     resources/app.manifest
@@ -37,6 +38,11 @@ set(SFX_ASSETS
     "${CMAKE_CURRENT_SOURCE_DIR}/resources/sounds/snow_burst_3.wav"
 )
 set_source_files_properties(resources/app.rc PROPERTIES OBJECT_DEPENDS "${SFX_ASSETS}")
+# The HLSL source is embedded in renderer.cpp. Localized MSVC /showIncludes
+# output can leave Ninja without header dependencies on incremental builds.
+set_property(SOURCE src/renderer.cpp APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders.h")
+set_property(SOURCE src/main.cpp src/settings_window.cpp src/renderer.cpp src/frost_pattern.cpp
+    APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer.h")
 
 target_include_directories(WinterOverlay PRIVATE src)
 

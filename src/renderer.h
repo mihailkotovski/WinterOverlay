@@ -70,6 +70,7 @@ private:
     template <typename T>
     bool UploadBuffer(DynamicStructuredBuffer& dst, const std::vector<T>& items);
     bool UploadFrostMeltAtlas(const float* data);
+    bool CreateFrostPattern();
 
     Microsoft::WRL::ComPtr<ID3D11Device> m_device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;
@@ -124,4 +125,5 @@ private:
     DynamicStructuredBuffer m_clickParticleBuf;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_frostMeltTex;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_frostMeltSrv;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_frostPatternSrv;
 };

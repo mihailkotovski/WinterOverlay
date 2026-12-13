@@ -297,6 +297,7 @@ private:
     }
 
     void OnTrayAction(TrayAction action) {
+        m_settingsWindow.PreviewAction(action);
         for (auto& m : m_monitors) {
             switch (action) {
             case TrayAction::ClearAllSnow:
@@ -421,15 +422,8 @@ private:
                 fullscreenPaused = m_config.pauseInFullscreen && IsFullscreenAppActive(ownPid);
             }
 
-            const bool anyEffectEnabled =
-                m_config.showSnow ||
-                m_config.showGarland ||
-                m_config.showIcicles ||
-                m_config.showWindowSnow ||
-                m_config.showUiElementSnow ||
-                m_config.showCornerFrost ||
-                m_config.showClickEffects;
-            const bool shouldRender = anyEffectEnabled && !fullscreenPaused && !m_monitors.empty();
+            const bool shouldRender = m_config.EffectCount() > 0 && !m_config.paused &&
+                                      !fullscreenPaused && !m_monitors.empty();
 
             if (!shouldRender) {
                 SetAllVisible(false);
@@ -569,7 +563,7 @@ private:
             if (m_config.fpsLimit == FpsLimit::VSync) {
                 DwmFlush();
             } else {
-                int targetFps = (m_config.fpsLimit == FpsLimit::Fps30 && !m_settingsWindow.NeedsFastTick()) ? 30 : 60;
+                const int targetFps = m_config.fpsLimit == FpsLimit::Fps30 ? 30 : 60;
                 int64_t frameTicks = static_cast<int64_t>(static_cast<double>(freq.QuadPart) / static_cast<double>(targetFps));
                 WaitUntilTick(nowTick.QuadPart + frameTicks, invFreq);
             }
@@ -678,8 +672,17 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int) {
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Snow,     true,  840, 1340, (std::filesystem::path(outDir) / L"ui_snow_full_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Garland,  true,  840, 740,  (std::filesystem::path(outDir) / L"ui_garland_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   true,  840, 760,  (std::filesystem::path(outDir) / L"ui_system_dark.bmp").wstring());
-        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Overview, false, 840, 1020, (std::filesystem::path(outDir) / L"ui_overview_light.bmp").wstring());
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Overview, false, 840, 656,  (std::filesystem::path(outDir) / L"ui_overview_light.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   false, 840, 760,  (std::filesystem::path(outDir) / L"ui_system_light.bmp").wstring());
+
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Presets, true, 840, 656, (std::filesystem::path(outDir) / L"ui_presets_dark.bmp").wstring());
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Overview, true, 660, 480, (std::filesystem::path(outDir) / L"ui_compact_dark.bmp").wstring());
+        AppConfig workCfg;
+        static_cast<EffectSettings&>(workCfg) = ConfigManager::BuiltInPresets().back().settings;
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, workCfg, SettingsPage::Snow, false, 660, 900, (std::filesystem::path(outDir) / L"ui_work_snow.bmp").wstring());
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, workCfg, SettingsPage::Garland, false, 660, 480, (std::filesystem::path(outDir) / L"ui_work_garland.bmp").wstring());
+        workCfg.paused = true;
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, workCfg, SettingsPage::Overview, false, 840, 656, (std::filesystem::path(outDir) / L"ui_paused_light.bmp").wstring());
 
         AppConfig shapesCfg = cfg;
         shapesCfg.snowStyle = SnowStyle::Classic;

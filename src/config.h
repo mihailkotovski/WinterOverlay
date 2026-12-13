@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 enum class SnowDensity : int {
     Light = 0,
@@ -45,7 +46,7 @@ enum class ClickEffectStyle : int {
     Mixed = 2
 };
 
-struct AppConfig {
+struct EffectSettings {
     bool showSnow = true;
     bool showGarland = true;
     bool showIcicles = true;
@@ -69,15 +70,34 @@ struct AppConfig {
     float opacity = 1.0f;
     FpsLimit fpsLimit = FpsLimit::Fps60;
 
+    bool HasSnowCaps() const { return showWindowSnow || showUiElementSnow; }
+    int EffectCount() const {
+        return showSnow + HasSnowCaps() + showGarland + showIcicles + showCornerFrost + showClickEffects;
+    }
+    bool operator==(const EffectSettings&) const = default;
+};
+
+struct EffectPreset {
+    std::wstring name;
+    EffectSettings settings;
+};
+
+struct AppConfig : EffectSettings {
+    bool paused = false;  // Session only. Never serialized or copied from a preset.
     bool pauseInFullscreen = true;
     bool mouseInteraction = true;
     bool soundEffects = false;
+    bool operator==(const AppConfig&) const = default;
 };
 
 class ConfigManager {
 public:
     static AppConfig Load();
     static void Save(const AppConfig& cfg);
+
+    static const std::vector<EffectPreset>& BuiltInPresets();
+    static std::vector<EffectPreset> LoadPresets();
+    static bool SavePresets(const std::vector<EffectPreset>& presets);
 
     static bool IsAutoStartEnabled();
     static bool SetAutoStartEnabled(bool enable);

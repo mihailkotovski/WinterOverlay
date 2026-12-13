@@ -38,63 +38,6 @@ constexpr float kCaptionBtnH = 34.0f;
 constexpr float kResizeBorderDip = 6.0f;
 constexpr float kPi = 3.1415926535f;
 
-enum ControlId : uint32_t {
-    CID_CAPTION_MIN = 100,
-    CID_CAPTION_MAX = 101,
-    CID_CAPTION_CLOSE = 102,
-
-    CID_NAV_BASE = 200,
-    CID_FOOTER_HIDE = 220,
-    CID_FOOTER_EXIT = 221,
-
-    CID_HERO_MASTER = 300,
-
-    CID_OV_SNOW = 400,
-    CID_OV_WINDOW_SNOW = 401,
-    CID_OV_GARLAND = 402,
-    CID_OV_ICICLES = 403,
-
-    CID_ACT_CLEAR_SNOW = 450,
-    CID_ACT_DROP_ICICLES = 451,
-    CID_ACT_REGROW_ICICLES = 452,
-    CID_ACT_RESET_DEFAULTS = 453,
-
-    CID_TOGGLE_SNOW = 500,
-    CID_TOGGLE_WINDOW_SNOW = 501,
-    CID_TOGGLE_UI_SNOW = 502,
-    CID_TOGGLE_MOUSE = 503,
-    CID_TOGGLE_LIVE_WEATHER = 504,
-    CID_TOGGLE_CORNER_FROST = 505,
-    CID_TOGGLE_DEEP_CORNER_FROST = 506,
-    CID_SEG_DENSITY_OV = 510,
-    CID_SEG_SNOW_STYLE_OV = 515,
-    CID_SEG_DENSITY = 520,
-    CID_SNOW_STYLE_BASE = 530,
-    CID_TOGGLE_CLICK_EFFECT = 540,
-    CID_SEG_CLICK_EFFECT_OV = 545,
-    CID_CLICK_STYLE_BASE = 550,
-    CID_SEG_SNOW_SHAPE_OV = 560,
-    CID_SNOW_SHAPE_BASE = 570,
-
-    CID_TOGGLE_GARLAND = 600,
-    CID_TOGGLE_ICICLES = 601,
-    CID_TOGGLE_WINDOW_ICICLES = 602,
-    CID_PALETTE_BASE = 610,
-    CID_SEG_MODE = 620,
-    CID_ACT_DROP_ICICLES_2 = 630,
-    CID_ACT_REGROW_ICICLES_2 = 631,
-
-    CID_SLIDER_OPACITY_OV = 700,
-    CID_SLIDER_OPACITY = 701,
-    CID_SEG_FPS = 710,
-    CID_TOGGLE_FULLSCREEN = 720,
-    CID_TOGGLE_AUTOSTART = 721,
-    CID_TOGGLE_SOUND = 722,
-    CID_LINK_GITHUB = 730,
-
-    CID_SCROLLBAR = 900
-};
-
 enum ToggleBinding : int {
     TB_ShowSnow = 1,
     TB_ShowWindowSnow = 2,
@@ -109,58 +52,22 @@ enum ToggleBinding : int {
     TB_ShowWindowIcicles = 11,
     TB_SoundEffects = 12,
     TB_DeepCornerFrost = 13,
-    TB_ShowClickEffects = 14
+    TB_ShowClickEffects = 14,
+    TB_AllCaps = 15
 };
 
 enum SegGroupBinding : int {
     SG_SnowDensity = 1,
     SG_GarlandMode = 2,
-    SG_FpsLimit = 3,
-    SG_SnowStyle = 4,
-    SG_ClickEffect = 5,
-    SG_SnowShape = 6
+    SG_FpsLimit = 3
 };
 
 enum ActionBinding : int {
     AB_ClearSnow = 1,
     AB_DropIcicles = 2,
     AB_RegrowIcicles = 3,
-    AB_ResetDefaults = 4
-};
-
-enum UiIcon : int {
-    ICON_None = 0,
-    ICON_Home,
-    ICON_Snowflake,
-    ICON_SnowShape,
-    ICON_Wind,
-    ICON_CloudWeather,
-    ICON_WindowSnow,
-    ICON_UiElements,
-    ICON_CornerFrost,
-    ICON_Expand,
-    ICON_Garland,
-    ICON_GarlandMode,
-    ICON_Icicles,
-    ICON_WindowIcicles,
-    ICON_Firework,
-    ICON_Cursor,
-    ICON_Sweep,
-    ICON_Settings,
-    ICON_Brightness,
-    ICON_FpsGauge,
-    ICON_Sound,
-    ICON_Gamepad,
-    ICON_Autostart,
-    ICON_Reset,
-    ICON_Refresh,
-    ICON_DropDown,
-    ICON_GitHub,
-    ICON_MinimizeToTray,
-    ICON_Power,
-    ICON_Play,
-    ICON_Pause,
-    ICON_ExternalLink
+    AB_ResetDefaults = 4,
+    AB_UndoReset
 };
 
 constexpr float kIconSizeNav = 16.0f;
@@ -305,43 +212,6 @@ bool HasFontFamily(IDWriteFactory* factory, const wchar_t* name) {
     return SUCCEEDED(collection->FindFamilyName(name, &index, &exists)) && exists == TRUE;
 }
 
-D2D1_COLOR_F GetGarlandSwatchColor(GarlandPalette palette, int idx) {
-    static constexpr uint32_t kClassic[5] = { 0xFF453A, 0xFFD60A, 0x32D74B, 0x38B6FF, 0xFF9F0A };
-    static constexpr uint32_t kWarm[5]    = { 0xFFF3C4, 0xFFDF85, 0xFFD060, 0xFFE699, 0xFFF7DC };
-    static constexpr uint32_t kIce[5]     = { 0xE1F5FE, 0x80D8FF, 0x40C4FF, 0xB3E5FC, 0xFFFFFF };
-    int i = ((idx % 5) + 5) % 5;
-    switch (palette) {
-    case GarlandPalette::WarmWhite: return HexRgba(kWarm[i], 1.0f);
-    case GarlandPalette::WinterIce: return HexRgba(kIce[i], 1.0f);
-    case GarlandPalette::Classic:
-    default:                        return HexRgba(kClassic[i], 1.0f);
-    }
-}
-
-float ComputeBulbBrightness(GarlandMode mode, int index, int count, float t) {
-    switch (mode) {
-    case GarlandMode::Twinkle: {
-        float phase = static_cast<float>(index) * 1.37f;
-        float s = 0.5f + 0.5f * std::sin(t * 2.6f + phase);
-        return 0.42f + 0.58f * s * s;
-    }
-    case GarlandMode::Wave: {
-        float x = static_cast<float>(index) / static_cast<float>(std::max(1, count - 1));
-        float s = 0.5f + 0.5f * std::sin(t * 3.0f - x * 6.2831f);
-        return 0.35f + 0.65f * s;
-    }
-    case GarlandMode::Chase: {
-        float pos = std::fmod(t * 3.4f, static_cast<float>(count));
-        float dist = std::abs(static_cast<float>(index) - pos);
-        dist = std::min(dist, static_cast<float>(count) - dist);
-        return 0.28f + 0.72f * std::exp(-dist * dist * 1.15f);
-    }
-    case GarlandMode::Steady:
-    default:
-        return 0.92f;
-    }
-}
-
 bool Write24BitBmp(const std::wstring& path, int width, int height, const uint8_t* bgra, UINT rowPitch) {
     if (width <= 0 || height <= 0 || !bgra) return false;
     const int dstStride = ((width * 3) + 3) & ~3;
@@ -382,6 +252,43 @@ bool Write24BitBmp(const std::wstring& path, int width, int height, const uint8_
 
 }
 
+D2D1_COLOR_F SettingsWindow::GetGarlandSwatchColor(GarlandPalette palette, int idx) {
+    static constexpr uint32_t kClassic[5] = { 0xFF453A, 0xFFD60A, 0x32D74B, 0x38B6FF, 0xFF9F0A };
+    static constexpr uint32_t kWarm[5]    = { 0xFFF3C4, 0xFFDF85, 0xFFD060, 0xFFE699, 0xFFF7DC };
+    static constexpr uint32_t kIce[5]     = { 0xE1F5FE, 0x80D8FF, 0x40C4FF, 0xB3E5FC, 0xFFFFFF };
+    int i = ((idx % 5) + 5) % 5;
+    switch (palette) {
+    case GarlandPalette::WarmWhite: return HexRgba(kWarm[i], 1.0f);
+    case GarlandPalette::WinterIce: return HexRgba(kIce[i], 1.0f);
+    case GarlandPalette::Classic:
+    default:                        return HexRgba(kClassic[i], 1.0f);
+    }
+}
+
+float SettingsWindow::ComputeBulbBrightness(GarlandMode mode, int index, int count, float t) {
+    switch (mode) {
+    case GarlandMode::Twinkle: {
+        float phase = static_cast<float>(index) * 1.37f;
+        float s = 0.5f + 0.5f * std::sin(t * 2.6f + phase);
+        return 0.42f + 0.58f * s * s;
+    }
+    case GarlandMode::Wave: {
+        float x = static_cast<float>(index) / static_cast<float>(std::max(1, count - 1));
+        float s = 0.5f + 0.5f * std::sin(t * 3.0f - x * 6.2831f);
+        return 0.35f + 0.65f * s;
+    }
+    case GarlandMode::Chase: {
+        float pos = std::fmod(t * 3.4f, static_cast<float>(count));
+        float dist = std::abs(static_cast<float>(index) - pos);
+        dist = std::min(dist, static_cast<float>(count) - dist);
+        return 0.28f + 0.72f * std::exp(-dist * dist * 1.15f);
+    }
+    case GarlandMode::Steady:
+    default:
+        return 0.92f;
+    }
+}
+
 SettingsWindow::~SettingsWindow() {
     Shutdown();
 }
@@ -404,6 +311,7 @@ bool SettingsWindow::Initialize(
     m_onConfigChanged = std::move(onConfigChanged);
     m_onAction = std::move(onAction);
     m_onExit = std::move(onExit);
+    m_presets = ConfigManager::LoadPresets();
     m_autostartCached = ConfigManager::IsAutoStartEnabled();
 
     if (!CreateD2DFactoryAndFonts()) {
@@ -436,8 +344,8 @@ bool SettingsWindow::Initialize(
     }
     m_dpiScale = std::max(1.0f, static_cast<float>(dpi) / 96.0f);
 
-    const int initW = static_cast<int>(std::round(kDefaultWidthDip * m_dpiScale));
-    const int initH = static_cast<int>(std::round(kDefaultHeightDip * m_dpiScale));
+    const int initW = std::min<int>(mi.rcWork.right - mi.rcWork.left, static_cast<int>(std::round(kDefaultWidthDip * m_dpiScale)));
+    const int initH = std::min<int>(mi.rcWork.bottom - mi.rcWork.top, static_cast<int>(std::round(kDefaultHeightDip * m_dpiScale)));
     const int workW = mi.rcWork.right - mi.rcWork.left;
     const int workH = mi.rcWork.bottom - mi.rcWork.top;
     const int posX = mi.rcWork.left + std::max(0, (workW - initW) / 2);
@@ -493,6 +401,7 @@ void SettingsWindow::Shutdown() {
     ReleaseWindowSurface();
     m_organicSnowflakeGeom.Reset();
     m_roundStrokeStyle.Reset();
+    m_landscape.Reset();
     m_d2dDevice.Reset();
     m_d2dFactory.Reset();
     m_tfTitleBar.Reset();
@@ -518,6 +427,7 @@ void SettingsWindow::Shutdown() {
 
 void SettingsWindow::ReleaseDeviceResources() {
     ReleaseWindowSurface();
+    m_landscape.Reset();
     m_d2dDevice.Reset();
 }
 
@@ -552,7 +462,7 @@ void SettingsWindow::Hide() {
     m_activeResizeEdge = 0;
     m_hoverResizeEdge = 0;
     m_pressId = 0;
-    m_hoverId = 0;
+    m_hoverId = m_focusId = 0;
     ReleaseCapture();
     ShowWindow(m_hwnd, SW_HIDE);
 }
@@ -593,13 +503,7 @@ bool SettingsWindow::NeedsFastTick() const {
     if (!IsVisible() || IsIconic(m_hwnd)) {
         return false;
     }
-    if (m_dirty || m_hasRunningAnimations || m_draggingSlider || m_draggingScrollbar) {
-        return true;
-    }
-    if (m_page == SettingsPage::Snow || m_page == SettingsPage::Garland) {
-        return true;
-    }
-    return false;
+    return m_dirty || m_hasRunningAnimations || m_draggingSlider || m_draggingScrollbar;
 }
 
 bool SettingsWindow::CreateD2DFactoryAndFonts() {
@@ -1013,7 +917,7 @@ void SettingsWindow::UpdateDpiScale() {
 
 void SettingsWindow::InitHeroParticles() {
     m_heroFlakes.clear();
-    m_heroFlakes.reserve(36);
+    m_heroFlakes.reserve(160);
     uint32_t s = 0x13579BDFu;
     auto nextF = [&]() -> float {
         s ^= s << 13;
@@ -1021,7 +925,7 @@ void SettingsWindow::InitHeroParticles() {
         s ^= s << 5;
         return static_cast<float>(s & 0xFFFFu) / 65535.0f;
     };
-    for (int i = 0; i < 36; ++i) {
+    for (int i = 0; i < 160; ++i) {
         HeroFlake f{};
         f.x = nextF();
         f.y = nextF();
@@ -1033,66 +937,37 @@ void SettingsWindow::InitHeroParticles() {
     }
 }
 
-bool SettingsWindow::AnyEffectEnabled() const {
-    if (!m_config) return false;
-    return m_config->showSnow || m_config->showWindowSnow ||
-           m_config->showUiElementSnow || m_config->showGarland ||
-           m_config->showIcicles || m_config->showCornerFrost ||
-           m_config->showClickEffects;
-}
-
-void SettingsWindow::TriggerMasterPauseToggle() {
-    if (!m_config) return;
-    if (AnyEffectEnabled()) {
-        m_pauseBackup.valid = true;
-        m_pauseBackup.showSnow = m_config->showSnow;
-        m_pauseBackup.showWindowSnow = m_config->showWindowSnow;
-        m_pauseBackup.showUiElementSnow = m_config->showUiElementSnow;
-        m_pauseBackup.showGarland = m_config->showGarland;
-        m_pauseBackup.showIcicles = m_config->showIcicles;
-        m_pauseBackup.showCornerFrost = m_config->showCornerFrost;
-        m_pauseBackup.showClickEffects = m_config->showClickEffects;
-
-        m_config->showSnow = false;
-        m_config->showWindowSnow = false;
-        m_config->showUiElementSnow = false;
-        m_config->showGarland = false;
-        m_config->showIcicles = false;
-        m_config->showCornerFrost = false;
-        m_config->showClickEffects = false;
-    } else {
-        if (m_pauseBackup.valid &&
-            (m_pauseBackup.showSnow || m_pauseBackup.showWindowSnow ||
-             m_pauseBackup.showUiElementSnow || m_pauseBackup.showGarland ||
-             m_pauseBackup.showIcicles || m_pauseBackup.showCornerFrost ||
-             m_pauseBackup.showClickEffects)) {
-            m_config->showSnow = m_pauseBackup.showSnow;
-            m_config->showWindowSnow = m_pauseBackup.showWindowSnow;
-            m_config->showUiElementSnow = m_pauseBackup.showUiElementSnow;
-            m_config->showGarland = m_pauseBackup.showGarland;
-            m_config->showIcicles = m_pauseBackup.showIcicles;
-            m_config->showCornerFrost = m_pauseBackup.showCornerFrost;
-            m_config->showClickEffects = m_pauseBackup.showClickEffects;
-        } else {
-            m_config->showSnow = true;
-            m_config->showWindowSnow = true;
-            m_config->showUiElementSnow = true;
-            m_config->showGarland = true;
-            m_config->showIcicles = true;
-            m_config->showCornerFrost = true;
-            m_config->showClickEffects = true;
-        }
-    }
+void SettingsWindow::CommitConfig() {
     ConfigManager::Save(*m_config);
     if (m_onConfigChanged) m_onConfigChanged();
     m_dirty = true;
 }
 
+void SettingsWindow::TriggerMasterPauseToggle() {
+    if (!m_config || (!m_config->paused && !m_config->EffectCount())) return;
+    m_config->paused = !m_config->paused;
+    m_burstStart = -10.0f;
+    if (m_onConfigChanged) m_onConfigChanged();
+    m_dirty = true;
+}
+
+void SettingsWindow::UndoReset() {
+    if (!m_beforeReset) return;
+    m_beforeReset->paused = m_config->paused;
+    *m_config = *m_beforeReset;
+    m_beforeReset.reset();
+    m_actionFeedbacks.erase(CID_ACT_RESET_DEFAULTS);
+    if (m_focusId == CID_UNDO_RESET) m_focusId = CID_ACT_RESET_DEFAULTS;
+    CommitConfig();
+}
+
 void SettingsWindow::ResetToDefaults(float clickRelX, float clickRelY) {
     if (!m_config) return;
-    *m_config = AppConfig{};
-    ConfigManager::Save(*m_config);
-    if (m_onConfigChanged) m_onConfigChanged();
+    AppConfig defaults;
+    defaults.paused = m_config->paused;
+    if (!m_beforeReset || *m_config != defaults) m_beforeReset = *m_config;
+    *m_config = defaults;
+    CommitConfig();
     TriggerFeedback(CID_ACT_RESET_DEFAULTS, AB_ResetDefaults, clickRelX, clickRelY);
     m_dirty = true;
 }
@@ -1201,7 +1076,9 @@ void SettingsWindow::SyncControlTargets() {
         }
     };
     setToggleTarget(CID_OV_SNOW, m_config->showSnow);
-    setToggleTarget(CID_OV_WINDOW_SNOW, m_config->showWindowSnow);
+    setToggleTarget(CID_OV_WINDOW_SNOW, m_config->HasSnowCaps());
+    setToggleTarget(CID_OV_FROST, m_config->showCornerFrost);
+    setToggleTarget(CID_OV_CLICK, m_config->showClickEffects);
     setToggleTarget(CID_OV_GARLAND, m_config->showGarland);
     setToggleTarget(CID_OV_ICICLES, m_config->showIcicles);
     setToggleTarget(CID_TOGGLE_SNOW, m_config->showSnow);
@@ -1225,15 +1102,11 @@ void SettingsWindow::SyncControlTargets() {
             it->second.target = static_cast<float>(targetIdx);
         }
     };
-    setSegTarget(CID_SEG_DENSITY_OV, static_cast<int>(m_config->snowDensity));
-    setSegTarget(CID_SEG_SNOW_STYLE_OV, static_cast<int>(m_config->snowStyle));
-    setSegTarget(CID_SEG_SNOW_SHAPE_OV, static_cast<int>(m_config->snowShape));
-    const int clickSegIdx = m_config->showClickEffects
-        ? (static_cast<int>(m_config->clickEffectStyle) + 1)
-        : 0;
-    setSegTarget(CID_SEG_CLICK_EFFECT_OV, clickSegIdx);
     setSegTarget(CID_SEG_DENSITY, static_cast<int>(m_config->snowDensity));
-    setSegTarget(CID_SEG_MODE, static_cast<int>(m_config->garlandMode));
+    for (int i = 0; i < 4; ++i) {
+        auto it = m_cardSelectSprings.find(CID_SEG_MODE + i);
+        if (it != m_cardSelectSprings.end()) it->second.target = static_cast<int>(m_config->garlandMode) == i ? 1.0f : 0.0f;
+    }
     const int fpsIdx = (m_config->fpsLimit == FpsLimit::Fps30) ? 0 : (m_config->fpsLimit == FpsLimit::VSync ? 2 : 1);
     setSegTarget(CID_SEG_FPS, fpsIdx);
 
@@ -1263,7 +1136,7 @@ void SettingsWindow::SyncControlTargets() {
     }
 
     m_navSpring.target = kTitleBarH + 14.0f + static_cast<float>(static_cast<int>(m_page)) * 42.0f + 11.0f;
-    m_masterActiveSpring.target = AnyEffectEnabled() ? 1.0f : 0.0f;
+    m_masterActiveSpring.target = !m_config->paused ? 1.0f : 0.0f;
     m_opacitySpring.target = std::clamp(m_config->opacity, 0.25f, 1.0f);
     if (m_draggingSlider) {
         m_opacitySpring.pos = m_opacitySpring.target;
@@ -1332,6 +1205,16 @@ bool SettingsWindow::StepAnimations(float dt) {
         }
     }
 
+    for (auto& [id, disclosure] : m_disclosures) {
+        auto& sp = disclosure.progress;
+        if (StepSpringState(sp.pos, sp.vel, sp.target, sp.initialized, clampedDt, 510.0f, 42.0f, 0.001f, 0.005f))
+            animating = true;
+    }
+    if (m_hoverId && m_hoverTime < 0.6f) {
+        m_hoverTime += clampedDt;
+        animating = true;
+    }
+
     for (auto& [cid, sp] : m_cardSelectSprings) {
         if (StepSpringState(sp.pos, sp.vel, sp.target, sp.initialized, clampedDt, 420.0f, 32.0f, 0.0015f, 0.005f)) {
             animating = true;
@@ -1397,7 +1280,11 @@ bool SettingsWindow::StepAnimations(float dt) {
         }
     }
 
-    if (m_page == SettingsPage::Overview || m_page == SettingsPage::Snow || m_page == SettingsPage::Garland) {
+    if ((m_page == SettingsPage::Snow && (m_config->showSnow || m_config->showClickEffects)) ||
+        (m_page == SettingsPage::Garland && m_config->showGarland) ||
+        ((m_page == SettingsPage::Overview || m_page == SettingsPage::Presets) && !m_config->paused &&
+         (m_config->showSnow || (m_config->showGarland && m_config->garlandMode != GarlandMode::Steady) ||
+          m_lastTime - m_burstStart < 1.1f || m_lastTime - m_snowClearedAt < 5.0f || m_lastTime - m_iceDroppedAt < 15.0f))) {
         animating = true;
     }
 
@@ -1421,11 +1308,13 @@ void SettingsWindow::UpdateAndRender(float dt, float totalTime) {
     }
 
     const bool animating = StepAnimations(dt);
+    if (m_hasRunningAnimations && !animating) m_dirty = true; // Paint the final, settled frame.
     m_hasRunningAnimations = animating;
     if (!m_dirty && !animating) {
         return;
     }
 
+    m_dirty = false;
     m_d2dContext->BeginDraw();
     RenderToContext(m_d2dContext.Get(), DipWidth(), DipHeight(), totalTime, m_hasMicaBackdrop);
     HRESULT hr = m_d2dContext->EndDraw();
@@ -1442,7 +1331,6 @@ void SettingsWindow::UpdateAndRender(float dt, float totalTime) {
             m_renderer->GetDCompDevice()->Commit();
         }
     }
-    m_dirty = false;
 }
 
 void SettingsWindow::RenderToContext(
@@ -1496,18 +1384,30 @@ void SettingsWindow::RenderToContext(
     DrawTitleBar(ctx, widthDip, heightDip, m_hits);
     DrawSidebar(ctx, widthDip, heightDip, m_hits);
     DrawContentArea(ctx, widthDip, heightDip, totalTime, m_hits);
+    DrawFocusAndHint(ctx, widthDip, heightDip);
 }
 
 void SettingsWindow::DrawTitleBar(ID2D1DeviceContext* ctx, float w, float, std::vector<HitRegion>& hits) {
     const float cy = kTitleBarH * 0.5f;
 
-    const float iconCx = 25.0f;
+    const auto menu = D2D1::RectF(10, 6, 54, 38);
+    const float hovered = GetHoverAnim(CID_SIDEBAR);
+    m_brush->SetColor(LerpColor(Rgba(0,0,0,0), m_theme.subtleHoverBg, hovered));
+    ctx->FillRoundedRectangle(D2D1::RoundedRect(menu, 6, 6), m_brush.Get());
+    m_brush->SetColor(m_theme.textPrimary);
+    for (int i = -1; i <= 1; ++i) {
+        ctx->DrawLine({25, cy + 5 * i}, {39, cy + 5 * i}, m_brush.Get(), 1.4f, m_roundStrokeStyle.Get());
+    }
+    hits.push_back({CID_SIDEBAR, HitKind::Sidebar, menu, false, 0, 0,
+                    CompactSidebar() ? L"Развернуть меню" : L"Свернуть меню"});
+
+    const float iconCx = 76.0f;
     DrawAppLogoBadge(ctx, iconCx, cy, 24.0f);
 
     m_brush->SetColor(m_isActive ? m_theme.textPrimary : m_theme.textSecondary);
     const wchar_t* title = L"WinterOverlay";
     ctx->DrawTextW(title, static_cast<UINT32>(wcslen(title)), m_tfTitleBar.Get(),
-                   D2D1::RectF(45.0f, 0.0f, 224.0f, kTitleBarH), m_brush.Get());
+                   D2D1::RectF(96.0f, 0.0f, 244.0f, kTitleBarH), m_brush.Get());
 
     const bool maximized = (m_hwnd != nullptr && IsZoomed(m_hwnd) == TRUE);
     struct CapBtn {
@@ -1550,26 +1450,35 @@ void SettingsWindow::DrawTitleBar(ID2D1DeviceContext* ctx, float w, float, std::
     }
 }
 
+bool SettingsWindow::CompactSidebar() const {
+    return m_sidebarCompact.value_or(DipWidth() < 792.0f);
+}
+
+float SettingsWindow::SidebarWidth() const {
+    return CompactSidebar() ? 64.0f : std::clamp(DipWidth() - 576.0f, 196.0f, kSidebarW);
+}
+
 void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::vector<HitRegion>& hits) {
     struct NavItem {
         SettingsPage page;
         int iconKind;
         const wchar_t* label;
     };
-    static constexpr NavItem kNavItems[4] = {
+    static constexpr NavItem kNavItems[static_cast<int>(SettingsPage::Count)] = {
         { SettingsPage::Overview, ICON_Home,      L"Главная"             },
         { SettingsPage::Snow,     ICON_Snowflake, L"Снег и сугробы"      },
         { SettingsPage::Garland,  ICON_Garland,   L"Гирлянда и сосульки" },
+        { SettingsPage::Presets,  ICON_SnowShape, L"Пресеты"             },
         { SettingsPage::System,   ICON_Settings,  L"Система"             }
     };
 
     const float padX = 10.0f;
-    const float itemW = kSidebarW - padX * 2.0f;
+    const float itemW = SidebarWidth() - padX * 2.0f;
     const float itemH = 38.0f;
     const float stepY = 42.0f;
     float y = kTitleBarH + 14.0f;
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < static_cast<int>(SettingsPage::Count); ++i) {
         const uint32_t id = CID_NAV_BASE + static_cast<uint32_t>(i);
         const D2D1_RECT_F r = D2D1::RectF(padX, y, padX + itemW, y + itemH);
         const bool selected = (m_page == kNavItems[i].page);
@@ -1594,7 +1503,7 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
 
         m_brush->SetColor(selected ? m_theme.textPrimary : LerpColor(m_theme.textSecondary, m_theme.textPrimary, hov * 0.4f));
         IDWriteTextFormat* tf = selected ? m_tfNavSelected.Get() : m_tfNav.Get();
-        ctx->DrawTextW(
+        if (!CompactSidebar()) ctx->DrawTextW(
             kNavItems[i].label,
             static_cast<UINT32>(wcslen(kNavItems[i].label)),
             tf,
@@ -1602,7 +1511,7 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
             m_brush.Get()
         );
 
-        hits.push_back({ id, HitKind::NavTab, r, false, i, 0 });
+        hits.push_back({ id, HitKind::NavTab, r, false, i, 0, kNavItems[i].label });
         y += stepY;
     }
 
@@ -1613,7 +1522,7 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
     const float pillCenterY = pillY + 8.0f;
     const float pillHalfH = 8.0f + pillStretch * 0.5f;
     const float minNavY = kTitleBarH + 18.0f;
-    const float maxNavY = kTitleBarH + 14.0f + 3.0f * stepY + itemH - 4.0f;
+    const float maxNavY = kTitleBarH + 14.0f + (static_cast<int>(SettingsPage::Count) - 1) * stepY + itemH - 4.0f;
     const float pTop = std::max(minNavY, pillCenterY - pillHalfH);
     const float pBot = std::min(maxNavY, pillCenterY + pillHalfH);
     m_brush->SetColor(m_theme.accent);
@@ -1628,7 +1537,7 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
     const float divY = hideTop - 10.0f;
 
     m_brush->SetColor(m_theme.divider);
-    ctx->DrawLine(D2D1::Point2F(padX + 6.0f, divY), D2D1::Point2F(kSidebarW - padX - 6.0f, divY), m_brush.Get(), 1.0f);
+    ctx->DrawLine(D2D1::Point2F(padX + 6.0f, divY), D2D1::Point2F(SidebarWidth() - padX - 6.0f, divY), m_brush.Get(), 1.0f);
 
     {
         const D2D1_RECT_F r = D2D1::RectF(padX, hideTop, padX + itemW, hideTop + 36.0f);
@@ -1643,9 +1552,9 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
         DrawVectorIcon(ctx, ICON_MinimizeToTray, r.left + 22.0f, (r.top + r.bottom) * 0.5f, kIconSizeNav, m_theme.textSecondary);
         m_brush->SetColor(m_theme.textSecondary);
         const wchar_t* lbl = L"Свернуть в трей";
-        ctx->DrawTextW(lbl, static_cast<UINT32>(wcslen(lbl)), m_tfNav.Get(),
+        if (!CompactSidebar()) ctx->DrawTextW(lbl, static_cast<UINT32>(wcslen(lbl)), m_tfNav.Get(),
                        D2D1::RectF(r.left + 40.0f, r.top, r.right - 10.0f, r.bottom), m_brush.Get());
-        hits.push_back({ CID_FOOTER_HIDE, HitKind::FooterHide, r, false, 0, 0 });
+        hits.push_back({ CID_FOOTER_HIDE, HitKind::FooterHide, r, false, 0, 0, lbl });
     }
 
     {
@@ -1660,16 +1569,16 @@ void SettingsWindow::DrawSidebar(ID2D1DeviceContext* ctx, float, float h, std::v
         DrawVectorIcon(ctx, ICON_Power, r.left + 22.0f, (r.top + r.bottom) * 0.5f, kIconSizeNav, col);
         m_brush->SetColor(col);
         const wchar_t* lbl = L"Выйти из программы";
-        ctx->DrawTextW(lbl, static_cast<UINT32>(wcslen(lbl)), m_tfNav.Get(),
+        if (!CompactSidebar()) ctx->DrawTextW(lbl, static_cast<UINT32>(wcslen(lbl)), m_tfNav.Get(),
                        D2D1::RectF(r.left + 40.0f, r.top, r.right - 10.0f, r.bottom), m_brush.Get());
-        hits.push_back({ CID_FOOTER_EXIT, HitKind::FooterExit, r, false, 0, 0 });
+        hits.push_back({ CID_FOOTER_EXIT, HitKind::FooterExit, r, false, 0, 0, lbl });
     }
 }
 
 void SettingsWindow::DrawContentArea(ID2D1DeviceContext* ctx, float w, float h, float totalTime, std::vector<HitRegion>& hits) {
-    const D2D1_RECT_F paneRect = D2D1::RectF(kSidebarW, kTitleBarH, w, h);
+    const D2D1_RECT_F paneRect = D2D1::RectF(SidebarWidth(), kTitleBarH, w, h);
     const D2D1_ROUNDED_RECT paneRounded = D2D1::RoundedRect(
-        D2D1::RectF(kSidebarW, kTitleBarH, w + 18.0f, h + 18.0f),
+        D2D1::RectF(SidebarWidth(), kTitleBarH, w + 18.0f, h + 18.0f),
         9.0f, 9.0f
     );
 
@@ -1684,7 +1593,7 @@ void SettingsWindow::DrawContentArea(ID2D1DeviceContext* ctx, float w, float h, 
     m_viewportHeight = std::max(100.0f, paneRect.bottom - paneRect.top);
 
     const float paneW = paneRect.right - paneRect.left;
-    const float padX = (paneW >= 540.0f) ? 28.0f : 20.0f;
+    const float padX = (paneW >= 540.0f) ? 28.0f : 16.0f;
     const float maxColW = 680.0f;
     const float availW = std::max(260.0f, paneW - padX * 2.0f);
     const float colW = std::min(availW, maxColW);
@@ -1718,17 +1627,43 @@ void SettingsWindow::DrawContentArea(ID2D1DeviceContext* ctx, float w, float h, 
     case SettingsPage::Garland:
         endY = DrawGarlandPage(ctx, startX, startY, colW, totalTime, hits);
         break;
+    case SettingsPage::Presets:
+        endY = DrawPresetsPage(ctx, startX, startY, colW, totalTime, hits);
+        break;
+    case SettingsPage::Count:
+        break;
     case SettingsPage::System:
         endY = DrawSystemPage(ctx, startX, startY, colW, hits);
         break;
     }
 
+    for (auto& hit : hits) {
+        if (!hit.inScrollArea) continue;
+        if (hit.kind == HitKind::ActionButton && hit.paramA <= AB_RegrowIcicles) {
+            hit.enabled = !m_config->paused && (hit.paramA == AB_ClearSnow ? m_config->HasSnowCaps() : m_config->showIcicles);
+            if (hit.paramA == AB_ClearSnow) hit.hint = L"Убрать сугробы со всех мониторов";
+            else if (hit.paramA == AB_DropIcicles) hit.hint = L"Сбить все сосульки";
+            else hit.hint = L"Восстановить сосульки на всех мониторах";
+        }
+        if (hit.id == CID_TOGGLE_WINDOW_ICICLES) hit.enabled = m_config->showWindowSnow;
+        if (hit.id == CID_TOGGLE_MOUSE)
+            hit.enabled = m_config->showSnow || m_config->HasSnowCaps() || m_config->showIcicles ||
+                          m_config->showGarland || m_config->showCornerFrost;
+        if (!hit.enabled) {
+            m_brush->SetColor(m_theme.dark ? HexRgba(0x222427, 0.60f) : HexRgba(0xF5F7FA, 0.58f));
+            auto disabled = hit.rect;
+            if (hit.id == CID_TOGGLE_WINDOW_ICICLES) disabled.left = disabled.right - 100;
+            ctx->FillRoundedRectangle(D2D1::RoundedRect(disabled, 7, 7), m_brush.Get());
+        }
+    }
     if (usePageLayer) {
         ctx->PopLayer();
     }
 
-    m_contentHeight = (endY - startY) + 46.0f;
+    m_contentHeight = (endY - startY) + 42.0f;
+    const float oldScroll = m_scrollY;
     ClampScroll(false);
+    if (oldScroll != m_scrollY) m_dirty = true;
 
     if (m_contentHeight > m_viewportHeight + 2.0f) {
         const float trackTop = paneRect.top + 8.0f;
@@ -1754,8 +1689,8 @@ void SettingsWindow::DrawContentArea(ID2D1DeviceContext* ctx, float w, float h, 
         m_brush->SetColor(Rgba(m_theme.textSecondary.r, m_theme.textSecondary.g, m_theme.textSecondary.b, 0.34f + sbHover * 0.30f));
         ctx->FillRoundedRectangle(D2D1::RoundedRect(m_lastScrollThumbRect, barW * 0.5f, barW * 0.5f), m_brush.Get());
 
-        hits.push_back({ CID_SCROLLBAR, HitKind::ScrollbarThumb, D2D1::RectF(rightEdge - 12.0f, thumbTop, paneRect.right, thumbTop + thumbH), false, 0, 0 });
         hits.push_back({ CID_SCROLLBAR, HitKind::ScrollbarTrack, m_lastScrollTrackRect, false, 0, 0 });
+        hits.push_back({ CID_SCROLLBAR, HitKind::ScrollbarThumb, D2D1::RectF(rightEdge - 12.0f, thumbTop, paneRect.right, thumbTop + thumbH), false, 0, 0 });
     } else {
         m_lastScrollTrackRect = {};
         m_lastScrollThumbRect = {};
@@ -1770,7 +1705,7 @@ void SettingsWindow::DrawHeroBanner(
     float /*totalTime*/,
     std::vector<HitRegion>& hits
 ) {
-    const bool active = AnyEffectEnabled();
+    const bool active = !m_config->paused;
     const float activeT = m_isPreviewMode
         ? (active ? 1.0f : 0.0f)
         : (m_masterActiveSpring.initialized ? Clamp01(m_masterActiveSpring.pos) : (active ? 1.0f : 0.0f));
@@ -1796,27 +1731,14 @@ void SettingsWindow::DrawHeroBanner(
     ctx->DrawTextW(title, static_cast<UINT32>(wcslen(title)), m_tfHeroTitle.Get(),
                    D2D1::RectF(textX, y + 1.0f, textRight, y + 26.0f), m_brush.Get());
 
-    int activeCount = 0;
-    if (m_config) {
-        if (m_config->showSnow)         ++activeCount;
-        if (m_config->showWindowSnow)   ++activeCount;
-        if (m_config->showGarland)      ++activeCount;
-        if (m_config->showIcicles)      ++activeCount;
-        if (m_config->showCornerFrost)  ++activeCount;
-        if (m_config->showClickEffects) ++activeCount;
-    }
-
-    std::wstring statusLine;
-    if (!active) {
-        statusLine = L"Приостановлен";
-    } else if (activeCount > 0) {
-        statusLine = L"Работает · " + std::to_wstring(activeCount) + L" из 6 эффектов";
-    } else {
-        statusLine = L"Работает · 1 эффект";
-    }
+    const int activeCount = m_config->EffectCount();
+    std::wstring statusLine = active ? L"Работает · " : L"На паузе · ";
+    statusLine += std::to_wstring(activeCount) + L" из 6 эффектов";
+    if (!activeCount && active) statusLine = L"Все эффекты выключены";
 
     const D2D1_COLOR_F activeDot = m_theme.dark ? HexRgba(0x34D399, 1.0f) : HexRgba(0x16A34A, 1.0f);
-    m_brush->SetColor(LerpColor(m_theme.textTertiary, activeDot, activeT));
+    const auto idleDot = m_config->paused ? HexRgba(m_theme.dark ? 0xFFCA72 : 0x996000) : m_theme.textTertiary;
+    m_brush->SetColor(LerpColor(idleDot, activeDot, activeCount ? activeT : 0.0f));
     ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(textX + 3.5f, y + 35.0f), 3.0f, 3.0f), m_brush.Get());
 
     m_brush->SetColor(m_theme.textSecondary);
@@ -1913,7 +1835,9 @@ void SettingsWindow::DrawHeroBanner(
     }
 
     ctx->SetTransform(savedHeroTx);
-    hits.push_back({ CID_HERO_MASTER, HitKind::HeroMasterToggle, btnR, true, 0, 0 });
+    hits.push_back({ CID_HERO_MASTER, HitKind::HeroMasterToggle, btnR, true, 0, 0,
+        active ? L"Приостановить показ, сохранив выбор эффектов" : L"Продолжить показ выбранных эффектов",
+        activeCount > 0 || !active });
 
     // 5. Crisp 1px hairline separator before section cards
     m_brush->SetColor(m_theme.divider);
@@ -1921,72 +1845,73 @@ void SettingsWindow::DrawHeroBanner(
 }
 
 float SettingsWindow::DrawOverviewPage(ID2D1DeviceContext* ctx, float x, float y, float w, float totalTime, std::vector<HitRegion>& hits) {
-    DrawHeroBanner(ctx, x, y, w, 60.0f, totalTime, hits);
-    y += 78.0f;
-
+    DrawHeroBanner(ctx, x, y, w, 54.0f, totalTime, hits);
+    y += 65.0f;
+    DrawLandscape(ctx, {x, y, x + w, y + 136}, totalTime, hits);
+    y += 142;
+    y = DrawOpacitySliderCard(ctx, CID_SLIDER_OPACITY_OV, x, y, w, hits) + 15;
     DrawSectionHeader(ctx, x, y, w, L"Эффекты на рабочем столе");
-    y += 26.0f;
+    y += 26;
 
-    struct TileSpec {
+    const auto& c = *m_config;
+    static constexpr const wchar_t* styles[] = {L"Снежинки", L"Пурга", L"Точки"};
+    static constexpr const wchar_t* densities[] = {L"Лёгкий", L"Средний", L"Метель"};
+    static constexpr const wchar_t* palettes[] = {L"Классика", L"Тёплый белый", L"Зимний лёд"};
+    static constexpr const wchar_t* modes[] = {L"Мерцание", L"Волна", L"Бегущие", L"Статичный"};
+    static constexpr const wchar_t* clicks[] = {L"Фейерверк", L"Снежинки", L"Микс"};
+    struct Tile {
         uint32_t id;
-        int iconKind;
-        const wchar_t* title;
-        const wchar_t* desc;
+        int icon, binding;
+        const wchar_t* label;
+        std::wstring value;
         bool on;
-        int binding;
+        uint32_t dark, light;
     };
-    const TileSpec tiles[4] = {
-        { CID_OV_SNOW,        ICON_Snowflake,  L"Снегопад",         L"Стили, физика и вихри",      m_config->showSnow,       TB_ShowSnow },
-        { CID_OV_WINDOW_SNOW, ICON_WindowSnow, L"Сугробы на окнах", L"Снег на окнах и панели",     m_config->showWindowSnow, TB_ShowWindowSnow },
-        { CID_OV_GARLAND,     ICON_Garland,    L"Гирлянда",         L"Огоньки по верхнему краю",   m_config->showGarland,    TB_ShowGarland },
-        { CID_OV_ICICLES,     ICON_Icicles,    L"Сосульки",         L"Лёд с бликами и каплями",    m_config->showIcicles,    TB_ShowIcicles }
+    const Tile tiles[] = {
+        {CID_OV_SNOW, ICON_Snowflake, TB_ShowSnow, L"Снегопад",
+         std::wstring(styles[static_cast<int>(c.snowStyle)]) + L" · " + densities[static_cast<int>(c.snowDensity)],
+         c.showSnow, 0x72C8FF, 0x0769B3},
+        {CID_OV_WINDOW_SNOW, ICON_WindowSnow, TB_AllCaps, L"Сугробы",
+         c.showUiElementSnow ? (c.showWindowSnow ? L"На окнах и кнопках" : L"Внутри окон") : L"Окна и панель задач",
+         c.HasSnowCaps(), 0x77DFCE, 0x007B6A},
+        {CID_OV_GARLAND, ICON_Garland, TB_ShowGarland, L"Гирлянда",
+         std::wstring(palettes[static_cast<int>(c.garlandPalette)]) + L" · " + modes[static_cast<int>(c.garlandMode)],
+         c.showGarland, 0xFFCA72, 0xA05B00},
+        {CID_OV_ICICLES, ICON_Icicles, TB_ShowIcicles, L"Сосульки",
+         c.showWindowIcicles && c.showWindowSnow ? L"Сверху и на окнах" : L"По верхнему краю",
+         c.showIcicles, 0xA7BDFF, 0x435BC3},
+        {CID_OV_FROST, ICON_CornerFrost, TB_ShowCornerFrost, L"Иней",
+         c.deepCornerFrost ? L"Широкий узор" : L"По углам экрана", c.showCornerFrost, 0xBDA3FF, 0x7640B3},
+        {CID_OV_CLICK, ICON_Firework, TB_ShowClickEffects, L"Эффект при клике",
+         clicks[static_cast<int>(c.clickEffectStyle)], c.showClickEffects, 0xFF9AAB, 0xB53B58}
     };
 
-    const float tileGap = 10.0f;
-    const float tileW = (w - tileGap) * 0.5f;
-    const float tileH = 88.0f;
-
-    for (int i = 0; i < 4; ++i) {
-        const int col = i % 2;
-        const int row = i / 2;
-        const float tx = x + static_cast<float>(col) * (tileW + tileGap);
-        const float ty = y + static_cast<float>(row) * (tileH + tileGap);
-        const D2D1_RECT_F tr = D2D1::RectF(tx, ty, tx + tileW, ty + tileH);
-
-        const float hov = GetHoverAnim(tiles[i].id);
-        const float prs = GetPressAnim(tiles[i].id);
-        const float togT = Clamp01(GetToggleSpring(tiles[i].id, tiles[i].on).pos);
-        DrawCardBackground(ctx, tr, 8.0f, hov, prs, 0.0f);
-
-        const D2D1_RECT_F badgeR = D2D1::RectF(tx + 14.0f, ty + 12.0f, tx + 44.0f, ty + 42.0f);
-        const D2D1_COLOR_F badgeOff = Rgba(m_theme.textSecondary.r, m_theme.textSecondary.g, m_theme.textSecondary.b, 0.10f);
-        const D2D1_COLOR_F badgeOn = Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.dark ? 0.17f : 0.13f);
-        m_brush->SetColor(LerpColor(badgeOff, badgeOn, togT));
-        ctx->FillRoundedRectangle(D2D1::RoundedRect(badgeR, 7.0f, 7.0f), m_brush.Get());
-
-        DrawVectorIcon(
-            ctx,
-            tiles[i].iconKind,
-            (badgeR.left + badgeR.right) * 0.5f,
-            (badgeR.top + badgeR.bottom) * 0.5f,
-            kIconSizeTile,
-            LerpColor(m_theme.textSecondary, m_theme.accent, togT)
-        );
-
-        DrawToggleSwitch(ctx, tiles[i].id, tr.right - 14.0f, ty + 27.0f, tiles[i].on, hov, prs);
-
+    const float tileW = (w - 8) * 0.5f;
+    for (int i = 0; i < 6; ++i) {
+        const auto& tile = tiles[i];
+        const float tx = x + (i % 2) * (tileW + 8);
+        const float ty = y + (i / 2) * 66.0f;
+        const auto r = D2D1::RectF(tx, ty, tx + tileW, ty + 58);
+        const float hover = GetHoverAnim(tile.id), press = GetPressAnim(tile.id);
+        const float on = Clamp01(GetToggleSpring(tile.id, tile.on).pos);
+        DrawCardBackground(ctx, r, 8, hover, press);
+        auto color = LerpColor(m_theme.textTertiary, HexRgba(m_theme.dark ? tile.dark : tile.light), on);
+        m_brush->SetColor(Rgba(color.r, color.g, color.b, 0.13f));
+        ctx->FillRoundedRectangle(D2D1::RoundedRect({tx + 11, ty + 14, tx + 41, ty + 44}, 7, 7), m_brush.Get());
+        DrawVectorIcon(ctx, tile.icon, tx + 26, ty + 29, kIconSizeTile + 2, color);
+        DrawToggleSwitch(ctx, tile.id, r.right - 12, ty + 29, tile.on, hover, press);
         m_brush->SetColor(m_theme.textPrimary);
-        ctx->DrawTextW(tiles[i].title, static_cast<UINT32>(wcslen(tiles[i].title)), m_tfCardTitle.Get(),
-                       D2D1::RectF(tx + 14.0f, ty + 46.0f, tr.right - 14.0f, ty + 65.0f), m_brush.Get());
+        const wchar_t* label = (tileW < 235 && tile.id == CID_OV_CLICK) ? L"При клике" : tile.label;
+        ctx->DrawTextW(label, static_cast<UINT32>(wcslen(label)), m_tfCardTitle.Get(),
+                       {tx + 51, ty + 9, r.right - 58, ty + 29}, m_brush.Get());
         m_brush->SetColor(m_theme.textSecondary);
-        ctx->DrawTextW(tiles[i].desc, static_cast<UINT32>(wcslen(tiles[i].desc)), m_tfCardDesc.Get(),
-                       D2D1::RectF(tx + 14.0f, ty + 64.0f, tr.right - 14.0f, ty + 81.0f), m_brush.Get());
-
-        hits.push_back({ tiles[i].id, HitKind::ToggleSwitch, tr, true, tiles[i].binding, 0 });
+        const wchar_t* value = tile.on ? tile.value.c_str() : L"Выключено";
+        ctx->DrawTextW(value, static_cast<UINT32>(wcslen(value)), m_tfCardDesc.Get(),
+                       {tx + 51, ty + 29, r.right - 58, ty + 48}, m_brush.Get());
+        hits.push_back({tile.id, HitKind::ToggleSwitch, r, true, tile.binding, 0,
+                        std::wstring(tile.label) + L" · " + value});
     }
-
-    y += tileH * 2.0f + tileGap + 20.0f;
-
+    y += 204;
     DrawSectionHeader(ctx, x, y, w, L"Быстрые действия");
     y += 26.0f;
 
@@ -2001,7 +1926,7 @@ float SettingsWindow::DrawOverviewPage(ID2D1DeviceContext* ctx, float x, float y
     };
     const QuickAct acts[3] = {
         { CID_ACT_CLEAR_SNOW,     ICON_Sweep,    L"Смахнуть снег",     AB_ClearSnow },
-        { CID_ACT_DROP_ICICLES,   ICON_DropDown, L"Сбросить сосульки", AB_DropIcicles },
+        { CID_ACT_DROP_ICICLES,   ICON_DropDown, L"Сбить сосульки",    AB_DropIcicles },
         { CID_ACT_REGROW_ICICLES, ICON_Refresh,  L"Вырастить заново",  AB_RegrowIcicles }
     };
     for (int i = 0; i < 3; ++i) {
@@ -2010,66 +1935,35 @@ float SettingsWindow::DrawOverviewPage(ID2D1DeviceContext* ctx, float x, float y
         DrawFluentButton(ctx, acts[i].id, ar, acts[i].iconKind, acts[i].label, false);
         hits.push_back({ acts[i].id, HitKind::ActionButton, ar, true, acts[i].action, 0 });
     }
-    y += actH + 20.0f;
+    return y + actH;
+}
 
-    DrawSectionHeader(ctx, x, y, w, L"Основные настройки");
-    y += 26.0f;
+void SettingsWindow::DrawDisclosure(ID2D1DeviceContext* ctx, float& y, uint32_t id,
+                                    bool open, const std::function<void()>& draw) {
+    auto& section = m_disclosures[id];
+    auto& sp = section.progress;
+    const float target = open ? 1.0f : 0.0f;
+    if (sp.target != target) m_dirty = true;
+    sp.target = target;
+    if (!sp.initialized || m_isPreviewMode) sp = {sp.target, 0, sp.target, true};
+    const float t = Clamp01(sp.pos);
+    if (!open && t <= 0.001f) return;
 
-    y = DrawSegmentedCard(
-        ctx, CID_SEG_SNOW_STYLE_OV, x, y, w,
-        ICON_Snowflake,
-        L"Вид снега",
-        L"Снежинки, живая пурга или точки",
-        { L"Снежинки", L"Пурга", L"Точки" },
-        static_cast<int>(m_config->snowStyle),
-        SG_SnowStyle,
-        hits
-    );
-    y += 6.0f;
-
-    if (m_config->snowStyle == SnowStyle::Classic) {
-        y = DrawSegmentedCard(
-            ctx, CID_SEG_SNOW_SHAPE_OV, x, y, w,
-            ICON_SnowShape,
-            L"Форма снежинок",
-            L"Выбор из 3 фигур для снежинок",
-            { L"Кристалл", L"Плавная", L"Геометрия" },
-            static_cast<int>(m_config->snowShape),
-            SG_SnowShape,
-            hits
-        );
-        y += 6.0f;
+    const float top = y;
+    const size_t firstHit = m_hits.size();
+    if (t < 1) {
+        const float visible = std::max(0.01f, section.height * t);
+        ctx->PushAxisAlignedClip({m_contentClipRect.left, top, m_contentClipRect.right, top + visible},
+                                 D2D1_ANTIALIAS_MODE_ALIASED);
     }
-
-    y = DrawSegmentedCard(
-        ctx, CID_SEG_DENSITY_OV, x, y, w,
-        ICON_Wind,
-        L"Интенсивность снега",
-        L"Плотность снежинок и сила ветра",
-        { L"Лёгкий", L"Средний", L"Метель" },
-        static_cast<int>(m_config->snowDensity),
-        SG_SnowDensity,
-        hits
-    );
-    y += 6.0f;
-
-    const int clickSegIdx = m_config->showClickEffects
-        ? (static_cast<int>(m_config->clickEffectStyle) + 1)
-        : 0;
-    y = DrawSegmentedCard(
-        ctx, CID_SEG_CLICK_EFFECT_OV, x, y, w,
-        ICON_Firework,
-        L"Эффект при клике",
-        L"Фейерверки или снежинки из точки нажатия курсора",
-        { L"Выкл", L"Фейерверк", L"Снежинки", L"Микс" },
-        clickSegIdx,
-        SG_ClickEffect,
-        hits
-    );
-    y += 6.0f;
-
-    y = DrawOpacitySliderCard(ctx, CID_SLIDER_OPACITY_OV, x, y, w, hits);
-    return y;
+    draw();
+    section.height = y - top;
+    if (t < 1) {
+        ctx->PopAxisAlignedClip();
+        y = top + section.height * t;
+    }
+    // A clipped descendant must not intercept clicks on the next section.
+    if (!open || t < 0.999f) m_hits.resize(firstHit);
 }
 
 float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, float w, float totalTime, std::vector<HitRegion>& hits) {
@@ -2086,21 +1980,10 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
         ctx, CID_TOGGLE_SNOW, x, y, w,
         ICON_Snowflake,
         L"Снег на экране",
-        L"Турбулентный ветер, порывы и живые вихри от курсора",
+        L"Снежинки, пурга или точки на рабочем столе",
         m_config->showSnow, TB_ShowSnow, hits
     );
     y += 10.0f;
-
-    struct SnowStyleCardSpec {
-        SnowStyle style;
-        const wchar_t* name;
-        const wchar_t* hint;
-    };
-    static constexpr SnowStyleCardSpec kSnowStyles[3] = {
-        { SnowStyle::Classic,     L"Снежинки", L"3 формы на выбор"  },
-        { SnowStyle::Snowstorm,   L"Пурга",    L"Живой вихрь снега" },
-        { SnowStyle::MinimalDots, L"Точки",    L"Чистый минимализм" }
-    };
 
     auto drawPreviewRadial = [&](const D2D1_RECT_F& bounds, float gx, float gy, float rx, float ry, D2D1_COLOR_F col) {
         D2D1_GRADIENT_STOP gs[2] = {
@@ -2118,182 +2001,36 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
         }
     };
 
-    const float sGap = 10.0f;
-    const float sW = (w - sGap * 2.0f) / 3.0f;
-    const float sH = 92.0f;
-
-    for (int i = 0; i < 3; ++i) {
-        const uint32_t cid = CID_SNOW_STYLE_BASE + static_cast<uint32_t>(i);
-        const float px = x + static_cast<float>(i) * (sW + sGap);
-        const float py = y;
-        const D2D1_RECT_F sr = D2D1::RectF(px, py, px + sW, py + sH);
-        const bool selected = (m_config->snowStyle == kSnowStyles[i].style);
-        const float hov = GetHoverAnim(cid);
-        const float prs = GetPressAnim(cid);
-        const float selRaw = GetCardSelectSpring(cid, selected).pos;
-        const float selT = Clamp01(selRaw);
-
-        DrawCardBackground(ctx, sr, 8.0f, hov, prs, selT);
-
-        const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, py + 8.0f, px + sW - 8.0f, py + 44.0f);
-        const D2D1_ROUNDED_RECT stripRR = D2D1::RoundedRect(stripR, 6.0f, 6.0f);
-
-        ComPtr<ID2D1RoundedRectangleGeometry> stripClip;
-        if (SUCCEEDED(m_d2dFactory->CreateRoundedRectangleGeometry(stripRR, &stripClip))) {
-            ctx->PushLayer(D2D1::LayerParameters(stripR, stripClip.Get()), nullptr);
-        }
-
-        D2D1_GRADIENT_STOP bgStops[2] = {
-            { 0.0f, HexRgba(0x0D192B, 0.96f) },
-            { 1.0f, HexRgba(0x162C4A, 0.96f) }
-        };
-        ComPtr<ID2D1GradientStopCollection> bgSc;
-        ComPtr<ID2D1LinearGradientBrush> bgBrush;
-        if (SUCCEEDED(ctx->CreateGradientStopCollection(bgStops, 2, &bgSc)) &&
-            SUCCEEDED(ctx->CreateLinearGradientBrush(
-                D2D1::LinearGradientBrushProperties(D2D1::Point2F(stripR.left, stripR.top), D2D1::Point2F(stripR.right, stripR.bottom)),
-                bgSc.Get(), &bgBrush))) {
-            ctx->FillRectangle(stripR, bgBrush.Get());
-        } else {
-            m_brush->SetColor(HexRgba(0x0E1826, 0.95f));
-            ctx->FillRectangle(stripR, m_brush.Get());
-        }
-
-        const float sw = stripR.right - stripR.left;
-        const float sh = stripR.bottom - stripR.top;
-        const SnowStyle st = kSnowStyles[i].style;
-
-        if (st == SnowStyle::Classic) {
-            for (int k = 0; k < 12 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
-                const auto& f = m_heroFlakes[static_cast<size_t>(k)];
-                float fy = std::fmod(f.y + totalTime * f.speed * 0.95f, 1.0f);
-                float fx = std::fmod(f.x + std::sin(totalTime * 1.1f + f.phase) * 0.04f + 1.0f, 1.0f);
-                float cx = stripR.left + fx * sw;
-                float cy = stripR.top + fy * sh;
-                if (m_config->snowShape != SnowShape::Classic) {
-                    if (k % 3 == 0) {
-                        m_brush->SetColor(Rgba(0.84f, 0.93f, 1.0f, 0.52f));
-                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 1.2f, 1.2f), m_brush.Get());
-                    } else {
-                        float rot = totalTime * ((k % 2 == 0) ? 0.45f : -0.35f) + f.phase;
-                        DrawSnowShapeVector(ctx, m_config->snowShape, cx, cy, 4.4f + f.radius * 1.1f, rot, Rgba(0.95f, 0.99f, 1.0f, 0.88f));
-                    }
-                } else if (k % 2 == 0) {
-                    DrawSnowflakeVector(ctx, cx, cy, 3.8f + f.radius * 0.85f, 0.92f, Rgba(0.95f, 0.99f, 1.0f, 0.86f));
-                } else {
-                    m_brush->SetColor(Rgba(0.84f, 0.93f, 1.0f, 0.58f));
-                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 1.35f, 1.35f), m_brush.Get());
-                }
-            }
-        } else if (st == SnowStyle::Snowstorm) {
-            // Lively swirling blizzard: fine powder + multi-lobe fluffy puffs + tumbling snow stars
-            for (int k = 0; k < 26 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
-                const auto& f = m_heroFlakes[static_cast<size_t>(k)];
-                const float speedLayer = (k % 4 == 0) ? 1.85f : ((k % 3 == 0) ? 1.50f : 1.18f);
-                float fy = std::fmod(f.y + totalTime * f.speed * speedLayer, 1.0f);
-                float swirl = std::sin(totalTime * 2.2f + f.phase + fy * 4.8f) * 0.055f;
-                float fx = std::fmod(f.x + totalTime * 0.19f + fy * 0.30f + swirl + 2.0f, 1.0f);
-                float cx = stripR.left + fx * sw;
-                float cy = stripR.top + fy * sh;
-
-                if (k % 9 == 0) {
-                    DrawSnowflakeVector(ctx, cx, cy, 3.4f + f.radius * 0.65f, 0.85f, Rgba(0.96f, 0.99f, 1.0f, 0.86f));
-                } else if (k % 3 == 0) {
-                    float pr = 1.65f + f.radius * 0.72f;
-                    drawPreviewRadial(stripR, cx, cy, pr * 1.65f, pr * 1.65f, Rgba(0.88f, 0.95f, 1.0f, 0.34f));
-                    m_brush->SetColor(Rgba(0.97f, 0.99f, 1.0f, 0.82f));
-                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), pr * 0.75f, pr * 0.68f), m_brush.Get());
-                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + pr * 0.36f, cy - pr * 0.16f), pr * 0.56f, pr * 0.52f), m_brush.Get());
-                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx - pr * 0.32f, cy + pr * 0.18f), pr * 0.50f, pr * 0.48f), m_brush.Get());
-                } else {
-                    float dr = (k % 2 == 0) ? 1.25f : 0.85f;
-                    float al = (k % 2 == 0) ? 0.80f : 0.52f;
-                    m_brush->SetColor(Rgba(0.93f, 0.97f, 1.0f, al));
-                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), dr, dr), m_brush.Get());
-                }
-            }
-        } else {
-            for (int k = 0; k < 16 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
-                const auto& f = m_heroFlakes[static_cast<size_t>(k)];
-                float fy = std::fmod(f.y + totalTime * f.speed * 0.85f, 1.0f);
-                float fx = std::fmod(f.x + std::sin(totalTime * 0.7f + f.phase) * 0.02f + 1.0f, 1.0f);
-                float cx = stripR.left + fx * sw;
-                float cy = stripR.top + fy * sh;
-                float dr = (k % 3 == 0) ? 2.0f : ((k % 3 == 1) ? 1.4f : 0.9f);
-                float al = (k % 3 == 0) ? 0.92f : ((k % 3 == 1) ? 0.68f : 0.44f);
-                m_brush->SetColor(Rgba(0.98f, 0.99f, 1.0f, al));
-                ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), dr, dr), m_brush.Get());
-            }
-        }
-
-        if (stripClip) {
-            ctx->PopLayer();
-        }
-
-        m_brush->SetColor(Rgba(0.76f, 0.90f, 1.0f, 0.12f + selT * 0.16f));
-        ctx->DrawRoundedRectangle(stripRR, m_brush.Get(), 1.0f);
-
-        const float lblRight = (selT > 0.1f) ? (px + sW - 28.0f) : (px + sW - 10.0f);
-        m_brush->SetColor(m_theme.textPrimary);
-        ctx->DrawTextW(kSnowStyles[i].name, static_cast<UINT32>(wcslen(kSnowStyles[i].name)), m_tfCardTitle.Get(),
-                       D2D1::RectF(px + 11.0f, py + 48.0f, lblRight, py + 67.0f), m_brush.Get());
-        m_brush->SetColor(m_theme.textSecondary);
-        ctx->DrawTextW(kSnowStyles[i].hint, static_cast<UINT32>(wcslen(kSnowStyles[i].hint)), m_tfCardDesc.Get(),
-                       D2D1::RectF(px + 11.0f, py + 67.0f, lblRight, py + 84.0f), m_brush.Get());
-
-        if (selT > 0.01f) {
-            const float cx = px + sW - 18.0f;
-            const float cy = py + 66.0f;
-            const float popScale = std::clamp(selRaw, 0.0f, 1.12f);
-            const float badgeR = 8.0f * popScale;
-            m_brush->SetColor(Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.accent.a * selT));
-            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), badgeR, badgeR), m_brush.Get());
-            D2D1_COLOR_F chkCol = m_theme.textOnAccent;
-            chkCol.a *= selT;
-            DrawAnimatedCheckmark(ctx, cx, cy, 8.4f * popScale, Clamp01((selT - 0.18f) / 0.82f), 1.55f, chkCol);
-        }
-
-        hits.push_back({ cid, HitKind::SnowStyleCard, sr, true, i, 0 });
-    }
-    y += sH + 14.0f;
-
-    // 3-shape selector inside "Снежинки" style
-    {
-        m_brush->SetColor(m_theme.textSecondary);
-        const wchar_t* shapeHdr = L"Форма снежинок (для стиля «Снежинки»)";
-        ctx->DrawTextW(shapeHdr, static_cast<UINT32>(wcslen(shapeHdr)), m_tfCardDesc.Get(),
-                       D2D1::RectF(x + 2.0f, y, x + w, y + 18.0f), m_brush.Get());
-        y += 22.0f;
-
-        struct SnowShapeCardSpec {
-            SnowShape shape;
+    DrawDisclosure(ctx, y, CID_TOGGLE_SNOW, m_config->showSnow, [&] {
+        struct SnowStyleCardSpec {
+            SnowStyle style;
             const wchar_t* name;
             const wchar_t* hint;
         };
-        static constexpr SnowShapeCardSpec kSnowShapes[3] = {
-            { SnowShape::Classic,   L"Классическая",   L"6-лучевой кристалл" },
-            { SnowShape::Organic,   L"Плавная",        L"Мягкие лепестки"    },
-            { SnowShape::Geometric, L"Геометрическая", L"Модерн · 3 луча"    }
+        static constexpr SnowStyleCardSpec kSnowStyles[3] = {
+            { SnowStyle::Classic,     L"Снежинки", L"3 формы на выбор"  },
+            { SnowStyle::Snowstorm,   L"Пурга",    L"Живой вихрь снега" },
+            { SnowStyle::MinimalDots, L"Точки",    L"Чистый минимализм" }
         };
 
-        const float shGap = 10.0f;
-        const float shW = (w - shGap * 2.0f) / 3.0f;
-        const float shH = 98.0f;
-        const float dimMul = (m_config->snowStyle == SnowStyle::Classic) ? 1.0f : 0.62f;
+        const float sGap = 10.0f;
+        const float sW = (w - sGap * 2.0f) / 3.0f;
+        const float sH = 92.0f;
 
         for (int i = 0; i < 3; ++i) {
-            const uint32_t cid = CID_SNOW_SHAPE_BASE + static_cast<uint32_t>(i);
-            const float px = x + static_cast<float>(i) * (shW + shGap);
-            const D2D1_RECT_F cr = D2D1::RectF(px, y, px + shW, y + shH);
-            const bool selected = (m_config->snowStyle == SnowStyle::Classic) && (m_config->snowShape == kSnowShapes[i].shape);
+            const uint32_t cid = CID_SNOW_STYLE_BASE + static_cast<uint32_t>(i);
+            const float px = x + static_cast<float>(i) * (sW + sGap);
+            const float py = y;
+            const D2D1_RECT_F sr = D2D1::RectF(px, py, px + sW, py + sH);
+            const bool selected = (m_config->snowStyle == kSnowStyles[i].style);
             const float hov = GetHoverAnim(cid);
             const float prs = GetPressAnim(cid);
             const float selRaw = GetCardSelectSpring(cid, selected).pos;
             const float selT = Clamp01(selRaw);
 
-            DrawCardBackground(ctx, cr, 8.0f, hov, prs, selT);
+            DrawCardBackground(ctx, sr, 8.0f, hov, prs, selT);
 
-            const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, y + 8.0f, px + shW - 8.0f, y + 50.0f);
+            const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, py + 8.0f, px + sW - 8.0f, py + 44.0f);
             const D2D1_ROUNDED_RECT stripRR = D2D1::RoundedRect(stripR, 6.0f, 6.0f);
 
             ComPtr<ID2D1RoundedRectangleGeometry> stripClip;
@@ -2302,7 +2039,7 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
             }
 
             D2D1_GRADIENT_STOP bgStops[2] = {
-                { 0.0f, HexRgba(0x0C1729, 0.96f) },
+                { 0.0f, HexRgba(0x0D192B, 0.96f) },
                 { 1.0f, HexRgba(0x162C4A, 0.96f) }
             };
             ComPtr<ID2D1GradientStopCollection> bgSc;
@@ -2319,28 +2056,70 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
 
             const float sw = stripR.right - stripR.left;
             const float sh = stripR.bottom - stripR.top;
-            const SnowShape curShape = kSnowShapes[i].shape;
+            const SnowStyle st = kSnowStyles[i].style;
 
-            // Subtle ambient drifting mini-copies in background
-            for (int k = 0; k < 5 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
-                const auto& f = m_heroFlakes[static_cast<size_t>(k * 3 + i)];
-                float fy = std::fmod(f.y + totalTime * f.speed * 0.72f, 1.0f);
-                float fx = std::fmod(f.x + std::sin(totalTime * 0.8f + f.phase) * 0.03f + 1.0f, 1.0f);
-                if (fx > 0.34f && fx < 0.66f) fx = (fx < 0.50f) ? (fx - 0.24f) : (fx + 0.24f);
-                float sx = stripR.left + fx * sw;
-                float sy = stripR.top + fy * sh;
-                float sRot = totalTime * ((k % 2 == 0) ? 0.5f : -0.4f) + f.phase;
-                DrawSnowShapeVector(ctx, curShape, sx, sy, 4.6f + (k % 2) * 1.4f, sRot,
-                                    Rgba(0.84f, 0.94f, 1.0f, 0.40f * dimMul));
+            if (st == SnowStyle::Classic) {
+                for (int k = 0; k < 12 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
+                    const auto& f = m_heroFlakes[static_cast<size_t>(k)];
+                    float fy = std::fmod(f.y + totalTime * f.speed * 0.95f, 1.0f);
+                    float fx = std::fmod(f.x + std::sin(totalTime * 1.1f + f.phase) * 0.04f + 1.0f, 1.0f);
+                    float cx = stripR.left + fx * sw;
+                    float cy = stripR.top + fy * sh;
+                    if (m_config->snowShape != SnowShape::Classic) {
+                        if (k % 3 == 0) {
+                            m_brush->SetColor(Rgba(0.84f, 0.93f, 1.0f, 0.52f));
+                            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 1.2f, 1.2f), m_brush.Get());
+                        } else {
+                            float rot = totalTime * ((k % 2 == 0) ? 0.45f : -0.35f) + f.phase;
+                            DrawSnowShapeVector(ctx, m_config->snowShape, cx, cy, 4.4f + f.radius * 1.1f, rot, Rgba(0.95f, 0.99f, 1.0f, 0.88f));
+                        }
+                    } else if (k % 2 == 0) {
+                        DrawSnowflakeVector(ctx, cx, cy, 3.8f + f.radius * 0.85f, 0.92f, Rgba(0.95f, 0.99f, 1.0f, 0.86f));
+                    } else {
+                        m_brush->SetColor(Rgba(0.84f, 0.93f, 1.0f, 0.58f));
+                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 1.35f, 1.35f), m_brush.Get());
+                    }
+                }
+            } else if (st == SnowStyle::Snowstorm) {
+                // Lively swirling blizzard: fine powder + multi-lobe fluffy puffs + tumbling snow stars
+                for (int k = 0; k < 26 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
+                    const auto& f = m_heroFlakes[static_cast<size_t>(k)];
+                    const float speedLayer = (k % 4 == 0) ? 1.85f : ((k % 3 == 0) ? 1.50f : 1.18f);
+                    float fy = std::fmod(f.y + totalTime * f.speed * speedLayer, 1.0f);
+                    float swirl = std::sin(totalTime * 2.2f + f.phase + fy * 4.8f) * 0.055f;
+                    float fx = std::fmod(f.x + totalTime * 0.19f + fy * 0.30f + swirl + 2.0f, 1.0f);
+                    float cx = stripR.left + fx * sw;
+                    float cy = stripR.top + fy * sh;
+
+                    if (k % 9 == 0) {
+                        DrawSnowflakeVector(ctx, cx, cy, 3.4f + f.radius * 0.65f, 0.85f, Rgba(0.96f, 0.99f, 1.0f, 0.86f));
+                    } else if (k % 3 == 0) {
+                        float pr = 1.65f + f.radius * 0.72f;
+                        drawPreviewRadial(stripR, cx, cy, pr * 1.65f, pr * 1.65f, Rgba(0.88f, 0.95f, 1.0f, 0.34f));
+                        m_brush->SetColor(Rgba(0.97f, 0.99f, 1.0f, 0.82f));
+                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), pr * 0.75f, pr * 0.68f), m_brush.Get());
+                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + pr * 0.36f, cy - pr * 0.16f), pr * 0.56f, pr * 0.52f), m_brush.Get());
+                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx - pr * 0.32f, cy + pr * 0.18f), pr * 0.50f, pr * 0.48f), m_brush.Get());
+                    } else {
+                        float dr = (k % 2 == 0) ? 1.25f : 0.85f;
+                        float al = (k % 2 == 0) ? 0.80f : 0.52f;
+                        m_brush->SetColor(Rgba(0.93f, 0.97f, 1.0f, al));
+                        ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), dr, dr), m_brush.Get());
+                    }
+                }
+            } else {
+                for (int k = 0; k < 16 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
+                    const auto& f = m_heroFlakes[static_cast<size_t>(k)];
+                    float fy = std::fmod(f.y + totalTime * f.speed * 0.85f, 1.0f);
+                    float fx = std::fmod(f.x + std::sin(totalTime * 0.7f + f.phase) * 0.02f + 1.0f, 1.0f);
+                    float cx = stripR.left + fx * sw;
+                    float cy = stripR.top + fy * sh;
+                    float dr = (k % 3 == 0) ? 2.0f : ((k % 3 == 1) ? 1.4f : 0.9f);
+                    float al = (k % 3 == 0) ? 0.92f : ((k % 3 == 1) ? 0.68f : 0.44f);
+                    m_brush->SetColor(Rgba(0.98f, 0.99f, 1.0f, al));
+                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), dr, dr), m_brush.Get());
+                }
             }
-
-            // Crisp centered hero showcase of the exact figure
-            const float heroX = stripR.left + sw * 0.50f;
-            const float heroY = stripR.top + sh * 0.50f;
-            drawPreviewRadial(stripR, heroX, heroY, 22.0f, 22.0f, Rgba(0.45f, 0.82f, 1.0f, (0.16f + selT * 0.14f) * dimMul));
-            const float heroRot = totalTime * 0.28f + static_cast<float>(i) * 0.25f;
-            DrawSnowShapeVector(ctx, curShape, heroX, heroY, 13.8f, heroRot,
-                                Rgba(0.98f, 0.995f, 1.0f, 0.95f * dimMul));
 
             if (stripClip) {
                 ctx->PopLayer();
@@ -2349,17 +2128,17 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
             m_brush->SetColor(Rgba(0.76f, 0.90f, 1.0f, 0.12f + selT * 0.16f));
             ctx->DrawRoundedRectangle(stripRR, m_brush.Get(), 1.0f);
 
-            const float lblRight = (selT > 0.1f) ? (px + shW - 28.0f) : (px + shW - 10.0f);
+            const float lblRight = (selT > 0.1f) ? (px + sW - 28.0f) : (px + sW - 10.0f);
             m_brush->SetColor(m_theme.textPrimary);
-            ctx->DrawTextW(kSnowShapes[i].name, static_cast<UINT32>(wcslen(kSnowShapes[i].name)), m_tfCardTitle.Get(),
-                           D2D1::RectF(px + 11.0f, y + 54.0f, lblRight, y + 73.0f), m_brush.Get());
+            ctx->DrawTextW(kSnowStyles[i].name, static_cast<UINT32>(wcslen(kSnowStyles[i].name)), m_tfCardTitle.Get(),
+                           D2D1::RectF(px + 11.0f, py + 48.0f, lblRight, py + 67.0f), m_brush.Get());
             m_brush->SetColor(m_theme.textSecondary);
-            ctx->DrawTextW(kSnowShapes[i].hint, static_cast<UINT32>(wcslen(kSnowShapes[i].hint)), m_tfCardDesc.Get(),
-                           D2D1::RectF(px + 11.0f, y + 73.0f, lblRight, y + 90.0f), m_brush.Get());
+            ctx->DrawTextW(kSnowStyles[i].hint, static_cast<UINT32>(wcslen(kSnowStyles[i].hint)), m_tfCardDesc.Get(),
+                           D2D1::RectF(px + 11.0f, py + 67.0f, lblRight, py + 84.0f), m_brush.Get());
 
             if (selT > 0.01f) {
-                const float cx = px + shW - 18.0f;
-                const float cy = y + 72.0f;
+                const float cx = px + sW - 18.0f;
+                const float cy = py + 66.0f;
                 const float popScale = std::clamp(selRaw, 0.0f, 1.12f);
                 const float badgeR = 8.0f * popScale;
                 m_brush->SetColor(Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.accent.a * selT));
@@ -2369,30 +2148,146 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
                 DrawAnimatedCheckmark(ctx, cx, cy, 8.4f * popScale, Clamp01((selT - 0.18f) / 0.82f), 1.55f, chkCol);
             }
 
-            hits.push_back({ cid, HitKind::SnowShapeCard, cr, true, i, 0 });
+            hits.push_back({ cid, HitKind::SnowStyleCard, sr, true, i, 0 });
         }
-        y += shH + 10.0f;
-    }
+        y += sH + 14.0f;
 
-    y = DrawSegmentedCard(
-        ctx, CID_SEG_DENSITY, x, y, w,
-        ICON_Wind,
-        L"Интенсивность снегопада",
-        L"Плотность снежинок и сила ветра",
-        { L"Лёгкий", L"Средний", L"Метель" },
-        static_cast<int>(m_config->snowDensity),
-        SG_SnowDensity,
-        hits
-    );
-    y += 6.0f;
+        DrawDisclosure(ctx, y, CID_SNOW_SHAPE_BASE, m_config->snowStyle == SnowStyle::Classic, [&] {
+            m_brush->SetColor(m_theme.textSecondary);
+            const wchar_t* shapeHdr = L"Форма снежинок";
+            ctx->DrawTextW(shapeHdr, static_cast<UINT32>(wcslen(shapeHdr)), m_tfCardDesc.Get(),
+                           D2D1::RectF(x + 2.0f, y, x + w, y + 18.0f), m_brush.Get());
+            y += 22.0f;
 
-    y = DrawToggleCard(
-        ctx, CID_TOGGLE_LIVE_WEATHER, x, y, w,
-        ICON_CloudWeather,
-        L"Живая погода",
-        L"Плавные циклы затишья, порывов метели и алмазной пыли",
-        m_config->liveWeather, TB_LiveWeather, hits
-    );
+            struct SnowShapeCardSpec {
+                SnowShape shape;
+                const wchar_t* name;
+                const wchar_t* hint;
+            };
+            static constexpr SnowShapeCardSpec kSnowShapes[3] = {
+                { SnowShape::Classic,   L"Классическая",   L"6-лучевой кристалл" },
+                { SnowShape::Organic,   L"Плавная",        L"Мягкие лепестки"    },
+                { SnowShape::Geometric, L"Геометрическая", L"Модерн · 3 луча"    }
+            };
+
+            const float shGap = 10.0f;
+            const float shW = (w - shGap * 2.0f) / 3.0f;
+            const float shH = 98.0f;
+            const float dimMul = (m_config->snowStyle == SnowStyle::Classic) ? 1.0f : 0.62f;
+
+            for (int i = 0; i < 3; ++i) {
+                const uint32_t cid = CID_SNOW_SHAPE_BASE + static_cast<uint32_t>(i);
+                const float px = x + static_cast<float>(i) * (shW + shGap);
+                const D2D1_RECT_F cr = D2D1::RectF(px, y, px + shW, y + shH);
+                const bool selected = (m_config->snowStyle == SnowStyle::Classic) && (m_config->snowShape == kSnowShapes[i].shape);
+                const float hov = GetHoverAnim(cid);
+                const float prs = GetPressAnim(cid);
+                const float selRaw = GetCardSelectSpring(cid, selected).pos;
+                const float selT = Clamp01(selRaw);
+
+                DrawCardBackground(ctx, cr, 8.0f, hov, prs, selT);
+
+                const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, y + 8.0f, px + shW - 8.0f, y + 50.0f);
+                const D2D1_ROUNDED_RECT stripRR = D2D1::RoundedRect(stripR, 6.0f, 6.0f);
+
+                ComPtr<ID2D1RoundedRectangleGeometry> stripClip;
+                if (SUCCEEDED(m_d2dFactory->CreateRoundedRectangleGeometry(stripRR, &stripClip))) {
+                    ctx->PushLayer(D2D1::LayerParameters(stripR, stripClip.Get()), nullptr);
+                }
+
+                D2D1_GRADIENT_STOP bgStops[2] = {
+                    { 0.0f, HexRgba(0x0C1729, 0.96f) },
+                    { 1.0f, HexRgba(0x162C4A, 0.96f) }
+                };
+                ComPtr<ID2D1GradientStopCollection> bgSc;
+                ComPtr<ID2D1LinearGradientBrush> bgBrush;
+                if (SUCCEEDED(ctx->CreateGradientStopCollection(bgStops, 2, &bgSc)) &&
+                    SUCCEEDED(ctx->CreateLinearGradientBrush(
+                        D2D1::LinearGradientBrushProperties(D2D1::Point2F(stripR.left, stripR.top), D2D1::Point2F(stripR.right, stripR.bottom)),
+                        bgSc.Get(), &bgBrush))) {
+                    ctx->FillRectangle(stripR, bgBrush.Get());
+                } else {
+                    m_brush->SetColor(HexRgba(0x0E1826, 0.95f));
+                    ctx->FillRectangle(stripR, m_brush.Get());
+                }
+
+                const float sw = stripR.right - stripR.left;
+                const float sh = stripR.bottom - stripR.top;
+                const SnowShape curShape = kSnowShapes[i].shape;
+
+                // Subtle ambient drifting mini-copies in background
+                for (int k = 0; k < 5 && k < static_cast<int>(m_heroFlakes.size()); ++k) {
+                    const auto& f = m_heroFlakes[static_cast<size_t>(k * 3 + i)];
+                    float fy = std::fmod(f.y + totalTime * f.speed * 0.72f, 1.0f);
+                    float fx = std::fmod(f.x + std::sin(totalTime * 0.8f + f.phase) * 0.03f + 1.0f, 1.0f);
+                    if (fx > 0.34f && fx < 0.66f) fx = (fx < 0.50f) ? (fx - 0.24f) : (fx + 0.24f);
+                    float sx = stripR.left + fx * sw;
+                    float sy = stripR.top + fy * sh;
+                    float sRot = totalTime * ((k % 2 == 0) ? 0.5f : -0.4f) + f.phase;
+                    DrawSnowShapeVector(ctx, curShape, sx, sy, 4.6f + (k % 2) * 1.4f, sRot,
+                                        Rgba(0.84f, 0.94f, 1.0f, 0.40f * dimMul));
+                }
+
+                // Crisp centered hero showcase of the exact figure
+                const float heroX = stripR.left + sw * 0.50f;
+                const float heroY = stripR.top + sh * 0.50f;
+                drawPreviewRadial(stripR, heroX, heroY, 22.0f, 22.0f, Rgba(0.45f, 0.82f, 1.0f, (0.16f + selT * 0.14f) * dimMul));
+                const float heroRot = totalTime * 0.28f + static_cast<float>(i) * 0.25f;
+                DrawSnowShapeVector(ctx, curShape, heroX, heroY, 13.8f, heroRot,
+                                    Rgba(0.98f, 0.995f, 1.0f, 0.95f * dimMul));
+
+                if (stripClip) {
+                    ctx->PopLayer();
+                }
+
+                m_brush->SetColor(Rgba(0.76f, 0.90f, 1.0f, 0.12f + selT * 0.16f));
+                ctx->DrawRoundedRectangle(stripRR, m_brush.Get(), 1.0f);
+
+                const float lblRight = (selT > 0.1f) ? (px + shW - 28.0f) : (px + shW - 10.0f);
+                m_brush->SetColor(m_theme.textPrimary);
+                ctx->DrawTextW(kSnowShapes[i].name, static_cast<UINT32>(wcslen(kSnowShapes[i].name)), m_tfCardTitle.Get(),
+                               D2D1::RectF(px + 11.0f, y + 54.0f, lblRight, y + 73.0f), m_brush.Get());
+                m_brush->SetColor(m_theme.textSecondary);
+                ctx->DrawTextW(kSnowShapes[i].hint, static_cast<UINT32>(wcslen(kSnowShapes[i].hint)), m_tfCardDesc.Get(),
+                               D2D1::RectF(px + 11.0f, y + 73.0f, lblRight, y + 90.0f), m_brush.Get());
+
+                if (selT > 0.01f) {
+                    const float cx = px + shW - 18.0f;
+                    const float cy = y + 72.0f;
+                    const float popScale = std::clamp(selRaw, 0.0f, 1.12f);
+                    const float badgeR = 8.0f * popScale;
+                    m_brush->SetColor(Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.accent.a * selT));
+                    ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), badgeR, badgeR), m_brush.Get());
+                    D2D1_COLOR_F chkCol = m_theme.textOnAccent;
+                    chkCol.a *= selT;
+                    DrawAnimatedCheckmark(ctx, cx, cy, 8.4f * popScale, Clamp01((selT - 0.18f) / 0.82f), 1.55f, chkCol);
+                }
+
+                hits.push_back({ cid, HitKind::SnowShapeCard, cr, true, i, 0 });
+            }
+            y += shH + 10.0f;
+        });
+
+        y = DrawSegmentedCard(
+            ctx, CID_SEG_DENSITY, x, y, w,
+            ICON_Wind,
+            L"Интенсивность снегопада",
+            L"Плотность снежинок и сила ветра",
+            { L"Лёгкий", L"Средний", L"Метель" },
+            static_cast<int>(m_config->snowDensity),
+            SG_SnowDensity,
+            hits
+        );
+        y += 6.0f;
+
+        y = DrawToggleCard(
+            ctx, CID_TOGGLE_LIVE_WEATHER, x, y, w,
+            ICON_CloudWeather,
+            L"Живая погода",
+            L"Плавные циклы затишья, порывов метели и алмазной пыли",
+            m_config->liveWeather, TB_LiveWeather, hits
+        );
+    });
     y += 20.0f;
 
     DrawSectionHeader(ctx, x, y, w, L"Накопление снега и иней");
@@ -2425,13 +2320,15 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
     );
     y += 6.0f;
 
-    y = DrawToggleCard(
-        ctx, CID_TOGGLE_DEEP_CORNER_FROST, x, y, w,
-        ICON_Expand,
-        L"Широкое распространение инея",
-        L"Узоры медленно ползут дальше от углов и плавнее затягиваются",
-        m_config->deepCornerFrost, TB_DeepCornerFrost, hits
-    );
+    DrawDisclosure(ctx, y, CID_TOGGLE_CORNER_FROST, m_config->showCornerFrost, [&] {
+        y = DrawToggleCard(
+            ctx, CID_TOGGLE_DEEP_CORNER_FROST, x, y, w,
+            ICON_Expand,
+            L"Широкий узор",
+            L"Иней распространяется дальше от углов",
+            m_config->deepCornerFrost, TB_DeepCornerFrost, hits
+        );
+    });
     y += 20.0f;
 
     DrawSectionHeader(ctx, x, y, w, L"Интерактивность");
@@ -2440,13 +2337,13 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
     y = DrawToggleCard(
         ctx, CID_TOGGLE_CLICK_EFFECT, x, y, w,
         ICON_Firework,
-        L"Реакция на нажатие курсора",
+        L"Эффект при клике",
         L"Выпускать фейерверки или снежинки из точки клика мышью",
         m_config->showClickEffects, TB_ShowClickEffects, hits
     );
     y += 10.0f;
 
-    {
+    DrawDisclosure(ctx, y, CID_TOGGLE_CLICK_EFFECT, m_config->showClickEffects, [&] {
         struct ClickCardSpec {
             ClickEffectStyle style;
             const wchar_t* name;
@@ -2598,13 +2495,13 @@ float SettingsWindow::DrawSnowPage(ID2D1DeviceContext* ctx, float x, float y, fl
             hits.push_back({ cid, HitKind::ClickStyleCard, cr, true, i, 0 });
         }
         y += cH + 8.0f;
-    }
+    });
 
     y = DrawToggleCard(
         ctx, CID_TOGGLE_MOUSE, x, y, w,
         ICON_Cursor,
         L"Реакция на движение курсора",
-        L"Смахивайте сугробы мышью и сбивайте сосульки взмахом",
+        L"Вихри снега, таяние инея и касания гирлянды и сосулек",
         m_config->mouseInteraction, TB_MouseInteraction, hits
     );
     y += 6.0f;
@@ -2640,97 +2537,120 @@ float SettingsWindow::DrawGarlandPage(ID2D1DeviceContext* ctx, float x, float y,
     );
     y += 10.0f;
 
-    struct PalCard {
-        GarlandPalette palette;
-        const wchar_t* name;
-        const wchar_t* hint;
-    };
-    static constexpr PalCard kPalettes[3] = {
-        { GarlandPalette::Classic,   L"Классическая", L"Яркие цвета"  },
-        { GarlandPalette::WarmWhite, L"Тёплый белый", L"Уютный свет"  },
-        { GarlandPalette::WinterIce, L"Зимний лёд",   L"Холодный тон" }
-    };
+    DrawDisclosure(ctx, y, CID_TOGGLE_GARLAND, m_config->showGarland, [&] {
+        struct PalCard {
+            GarlandPalette palette;
+            const wchar_t* name;
+            const wchar_t* hint;
+        };
+        static constexpr PalCard kPalettes[3] = {
+            { GarlandPalette::Classic,   L"Классическая", L"Яркие цвета"  },
+            { GarlandPalette::WarmWhite, L"Тёплый белый", L"Уютный свет"  },
+            { GarlandPalette::WinterIce, L"Зимний лёд",   L"Холодный тон" }
+        };
 
-    const float pGap = 10.0f;
-    const float pW = (w - pGap * 2.0f) / 3.0f;
-    const float pH = 92.0f;
+        const float pGap = 10.0f;
+        const float pW = (w - pGap * 2.0f) / 3.0f;
+        const float pH = 92.0f;
 
-    for (int i = 0; i < 3; ++i) {
-        const uint32_t cid = CID_PALETTE_BASE + static_cast<uint32_t>(i);
-        const float px = x + static_cast<float>(i) * (pW + pGap);
-        const D2D1_RECT_F pr = D2D1::RectF(px, y, px + pW, y + pH);
-        const bool selected = (m_config->garlandPalette == kPalettes[i].palette);
-        const float hov = GetHoverAnim(cid);
-        const float prs = GetPressAnim(cid);
-        const float selRaw = GetCardSelectSpring(cid, selected).pos;
-        const float selT = Clamp01(selRaw);
+        for (int i = 0; i < 3; ++i) {
+            const uint32_t cid = CID_PALETTE_BASE + static_cast<uint32_t>(i);
+            const float px = x + static_cast<float>(i) * (pW + pGap);
+            const D2D1_RECT_F pr = D2D1::RectF(px, y, px + pW, y + pH);
+            const bool selected = (m_config->garlandPalette == kPalettes[i].palette);
+            const float hov = GetHoverAnim(cid);
+            const float prs = GetPressAnim(cid);
+            const float selRaw = GetCardSelectSpring(cid, selected).pos;
+            const float selT = Clamp01(selRaw);
 
-        DrawCardBackground(ctx, pr, 8.0f, hov, prs, selT);
+            DrawCardBackground(ctx, pr, 8.0f, hov, prs, selT);
 
-        const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, y + 8.0f, px + pW - 8.0f, y + 44.0f);
-        m_brush->SetColor(HexRgba(0x0E1826, 0.92f));
-        ctx->FillRoundedRectangle(D2D1::RoundedRect(stripR, 6.0f, 6.0f), m_brush.Get());
+            const D2D1_RECT_F stripR = D2D1::RectF(px + 8.0f, y + 8.0f, px + pW - 8.0f, y + 44.0f);
+            m_brush->SetColor(HexRgba(0x0E1826, 0.92f));
+            ctx->FillRoundedRectangle(D2D1::RoundedRect(stripR, 6.0f, 6.0f), m_brush.Get());
 
-        const float sw = stripR.right - stripR.left;
-        m_brush->SetColor(Rgba(0.35f, 0.45f, 0.58f, 0.55f));
-        D2D1_POINT_2F pPrev = D2D1::Point2F(stripR.left + 6.0f, stripR.top + 8.0f);
-        for (int s = 1; s <= 10; ++s) {
-            float t = static_cast<float>(s) / 10.0f;
-            float wy = stripR.top + 8.0f + std::sin(t * kPi) * 6.5f;
-            D2D1_POINT_2F pCur = D2D1::Point2F(stripR.left + 6.0f + t * (sw - 12.0f), wy);
-            ctx->DrawLine(pPrev, pCur, m_brush.Get(), 1.1f);
-            pPrev = pCur;
+            const float sw = stripR.right - stripR.left;
+            m_brush->SetColor(Rgba(0.35f, 0.45f, 0.58f, 0.55f));
+            D2D1_POINT_2F pPrev = D2D1::Point2F(stripR.left + 6.0f, stripR.top + 8.0f);
+            for (int s = 1; s <= 10; ++s) {
+                float t = static_cast<float>(s) / 10.0f;
+                float wy = stripR.top + 8.0f + std::sin(t * kPi) * 6.5f;
+                D2D1_POINT_2F pCur = D2D1::Point2F(stripR.left + 6.0f + t * (sw - 12.0f), wy);
+                ctx->DrawLine(pPrev, pCur, m_brush.Get(), 1.1f);
+                pPrev = pCur;
+            }
+
+            for (int b = 0; b < 5; ++b) {
+                float t = (static_cast<float>(b) + 0.5f) / 5.0f;
+                float bx = stripR.left + 8.0f + t * (sw - 16.0f);
+                float by = stripR.top + 11.5f + std::sin(t * kPi) * 6.5f;
+                D2D1_COLOR_F bc = GetGarlandSwatchColor(kPalettes[i].palette, b);
+                float br = ComputeBulbBrightness(m_config->garlandMode, b, 5, totalTime);
+
+                m_brush->SetColor(Rgba(bc.r, bc.g, bc.b, 0.22f * br));
+                ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), 9.0f, 9.0f), m_brush.Get());
+                m_brush->SetColor(Rgba(bc.r, bc.g, bc.b, 0.65f + 0.35f * br));
+                ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), 3.4f, 4.1f), m_brush.Get());
+                m_brush->SetColor(Rgba(1.0f, 1.0f, 1.0f, 0.75f * br));
+                ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx - 0.8f, by - 0.9f), 1.1f, 1.3f), m_brush.Get());
+            }
+
+            const float lblRight = (selT > 0.1f) ? (px + pW - 28.0f) : (px + pW - 10.0f);
+            m_brush->SetColor(m_theme.textPrimary);
+            ctx->DrawTextW(kPalettes[i].name, static_cast<UINT32>(wcslen(kPalettes[i].name)), m_tfCardTitle.Get(),
+                           D2D1::RectF(px + 11.0f, y + 48.0f, lblRight, y + 67.0f), m_brush.Get());
+            m_brush->SetColor(m_theme.textSecondary);
+            ctx->DrawTextW(kPalettes[i].hint, static_cast<UINT32>(wcslen(kPalettes[i].hint)), m_tfCardDesc.Get(),
+                           D2D1::RectF(px + 11.0f, y + 67.0f, lblRight, y + 84.0f), m_brush.Get());
+
+            if (selT > 0.01f) {
+                const float cx = px + pW - 18.0f;
+                const float cy = y + 66.0f;
+                const float popScale = std::clamp(selRaw, 0.0f, 1.12f);
+                const float badgeR = 8.0f * popScale;
+                m_brush->SetColor(Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.accent.a * selT));
+                ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), badgeR, badgeR), m_brush.Get());
+                D2D1_COLOR_F chkCol = m_theme.textOnAccent;
+                chkCol.a *= selT;
+                DrawAnimatedCheckmark(ctx, cx, cy, 8.4f * popScale, Clamp01((selT - 0.18f) / 0.82f), 1.55f, chkCol);
+            }
+
+            hits.push_back({ cid, HitKind::PaletteCard, pr, true, i, 0 });
         }
+        y += pH + 8.0f;
 
-        for (int b = 0; b < 5; ++b) {
-            float t = (static_cast<float>(b) + 0.5f) / 5.0f;
-            float bx = stripR.left + 8.0f + t * (sw - 16.0f);
-            float by = stripR.top + 11.5f + std::sin(t * kPi) * 6.5f;
-            D2D1_COLOR_F bc = GetGarlandSwatchColor(kPalettes[i].palette, b);
-            float br = ComputeBulbBrightness(m_config->garlandMode, b, 5, totalTime);
-
-            m_brush->SetColor(Rgba(bc.r, bc.g, bc.b, 0.22f * br));
-            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), 9.0f, 9.0f), m_brush.Get());
-            m_brush->SetColor(Rgba(bc.r, bc.g, bc.b, 0.65f + 0.35f * br));
-            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx, by), 3.4f, 4.1f), m_brush.Get());
-            m_brush->SetColor(Rgba(1.0f, 1.0f, 1.0f, 0.75f * br));
-            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(bx - 0.8f, by - 0.9f), 1.1f, 1.3f), m_brush.Get());
+        DrawSectionHeader(ctx, x, y, w, L"Режим свечения");
+        y += 26;
+        static constexpr const wchar_t* names[] = {L"Мерцание", L"Волна", L"Бегущие", L"Статичный"};
+        static constexpr const wchar_t* hints[] = {
+            L"Лампочки мерцают независимо", L"Яркость меняется плавной волной",
+            L"Свет бежит от лампочки к лампочке", L"Постоянный свет без анимации"
+        };
+        const float modeW = (w - 24) / 4;
+        for (int i = 0; i < 4; ++i) {
+            const auto mode = static_cast<GarlandMode>(i);
+            const uint32_t id = CID_SEG_MODE + i;
+            const float left = x + i * (modeW + 8);
+            const auto r = D2D1::RectF(left, y, left + modeW, y + 66);
+            const float sel = Clamp01(GetCardSelectSpring(id, mode == m_config->garlandMode).pos);
+            DrawCardBackground(ctx, r, 8, GetHoverAnim(id), GetPressAnim(id), sel);
+            m_brush->SetColor(HexRgba(0x101D2D));
+            ctx->FillRoundedRectangle(D2D1::RoundedRect({left + 6, y + 6, r.right - 6, y + 36}, 5, 5), m_brush.Get());
+            for (int j = 0; j < 6; ++j) {
+                const float bx = left + 9 + (j + 0.5f) * (modeW - 18) / 6;
+                const auto color = GetGarlandSwatchColor(m_config->garlandPalette, j);
+                const float br = ComputeBulbBrightness(mode, j, 6, totalTime);
+                m_brush->SetColor(Rgba(color.r, color.g, color.b, 0.24f * br * br));
+                ctx->FillEllipse(D2D1::Ellipse({bx, y + 21}, 7, 7), m_brush.Get());
+                m_brush->SetColor(Rgba(color.r, color.g, color.b, br));
+                ctx->FillEllipse(D2D1::Ellipse({bx, y + 21}, 2 + br, 2 + br), m_brush.Get());
+            }
+            DrawCenteredIconText(ctx, {left, y + 36, r.right, r.bottom}, ICON_None, names[i],
+                                 m_tfButton.Get(), m_theme.textPrimary);
+            hits.push_back({id, HitKind::SegmentedOption, r, true, SG_GarlandMode, i, hints[i]});
         }
-
-        const float lblRight = (selT > 0.1f) ? (px + pW - 28.0f) : (px + pW - 10.0f);
-        m_brush->SetColor(m_theme.textPrimary);
-        ctx->DrawTextW(kPalettes[i].name, static_cast<UINT32>(wcslen(kPalettes[i].name)), m_tfCardTitle.Get(),
-                       D2D1::RectF(px + 11.0f, y + 48.0f, lblRight, y + 67.0f), m_brush.Get());
-        m_brush->SetColor(m_theme.textSecondary);
-        ctx->DrawTextW(kPalettes[i].hint, static_cast<UINT32>(wcslen(kPalettes[i].hint)), m_tfCardDesc.Get(),
-                       D2D1::RectF(px + 11.0f, y + 67.0f, lblRight, y + 84.0f), m_brush.Get());
-
-        if (selT > 0.01f) {
-            const float cx = px + pW - 18.0f;
-            const float cy = y + 66.0f;
-            const float popScale = std::clamp(selRaw, 0.0f, 1.12f);
-            const float badgeR = 8.0f * popScale;
-            m_brush->SetColor(Rgba(m_theme.accent.r, m_theme.accent.g, m_theme.accent.b, m_theme.accent.a * selT));
-            ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), badgeR, badgeR), m_brush.Get());
-            D2D1_COLOR_F chkCol = m_theme.textOnAccent;
-            chkCol.a *= selT;
-            DrawAnimatedCheckmark(ctx, cx, cy, 8.4f * popScale, Clamp01((selT - 0.18f) / 0.82f), 1.55f, chkCol);
-        }
-
-        hits.push_back({ cid, HitKind::PaletteCard, pr, true, i, 0 });
-    }
-    y += pH + 8.0f;
-
-    y = DrawSegmentedCard(
-        ctx, CID_SEG_MODE, x, y, w,
-        ICON_GarlandMode,
-        L"Режим свечения гирлянды",
-        L"Характер анимации огоньков вдоль провода",
-        { L"Мерцание", L"Волна", L"Бегущие", L"Статичный" },
-        static_cast<int>(m_config->garlandMode),
-        SG_GarlandMode,
-        hits
-    );
+        y += 66;
+    });
     y += 20.0f;
 
     DrawSectionHeader(ctx, x, y, w, L"Сосульки");
@@ -2740,52 +2660,53 @@ float SettingsWindow::DrawGarlandPage(ID2D1DeviceContext* ctx, float x, float y,
         ctx, CID_TOGGLE_ICICLES, x, y, w,
         ICON_Icicles,
         L"Отображать сосульки",
-        L"Хрустальные гроздья с пузырьками, каустикой и каплями",
+        L"Лёд с бликами и каплями по верхнему краю экрана",
         m_config->showIcicles, TB_ShowIcicles, hits
     );
     y += 6.0f;
 
-    y = DrawToggleCard(
-        ctx, CID_TOGGLE_WINDOW_ICICLES, x, y, w,
-        ICON_WindowIcicles,
-        L"Сосульки на окнах",
-        L"Маленькие сосульки, нарастающие под сугробами на окнах",
-        m_config->showWindowIcicles, TB_ShowWindowIcicles, hits
-    );
-    y += 6.0f;
+    DrawDisclosure(ctx, y, CID_TOGGLE_ICICLES, m_config->showIcicles, [&] {
+        y = DrawToggleCard(
+            ctx, CID_TOGGLE_WINDOW_ICICLES, x, y, w,
+            ICON_WindowIcicles,
+            L"Сосульки на окнах",
+            m_config->showWindowSnow ? L"Растут под сугробами на окнах" : L"Сначала включите сугробы на окнах",
+            m_config->showWindowIcicles, TB_ShowWindowIcicles, hits
+        );
+        y += 6.0f;
 
-    {
-        const float cardH = 66.0f;
-        const D2D1_RECT_F cr = D2D1::RectF(x, y, x + w, y + cardH);
-        DrawCardBackground(ctx, cr, 8.0f, 0.0f, 0.0f, 0.0f);
+        {
+            const float cardH = 66.0f;
+            const D2D1_RECT_F cr = D2D1::RectF(x, y, x + w, y + cardH);
+            DrawCardBackground(ctx, cr, 8.0f, 0.0f, 0.0f, 0.0f);
 
-        DrawVectorIcon(ctx, ICON_Refresh, x + 28.0f, y + cardH * 0.5f, kIconSizeCard, m_theme.textSecondary);
+            DrawVectorIcon(ctx, ICON_Refresh, x + 28.0f, y + cardH * 0.5f, kIconSizeCard, m_theme.textSecondary);
 
-        const float btnW = 112.0f;
-        const float btnH = 32.0f;
-        const float btnGap = 8.0f;
-        const float btnsLeft = cr.right - 16.0f - btnW * 2.0f - btnGap;
+            const float btnW = 112.0f;
+            const float btnH = 32.0f;
+            const float btnGap = 8.0f;
+            const float btnsLeft = cr.right - 16.0f - btnW * 2.0f - btnGap;
 
-        m_brush->SetColor(m_theme.textPrimary);
-        const wchar_t* t = L"Управление сосульками";
-        ctx->DrawTextW(t, static_cast<UINT32>(wcslen(t)), m_tfCardTitle.Get(),
-                       D2D1::RectF(x + 52.0f, y + 13.0f, btnsLeft - 12.0f, y + 33.0f), m_brush.Get());
-        m_brush->SetColor(m_theme.textSecondary);
-        const wchar_t* d = L"Сбросить или вырастить заново";
-        ctx->DrawTextW(d, static_cast<UINT32>(wcslen(d)), m_tfCardDesc.Get(),
-                       D2D1::RectF(x + 52.0f, y + 34.0f, btnsLeft - 12.0f, y + 52.0f), m_brush.Get());
+            m_brush->SetColor(m_theme.textPrimary);
+            const wchar_t* t = L"Управление сосульками";
+            ctx->DrawTextW(t, static_cast<UINT32>(wcslen(t)), m_tfCardTitle.Get(),
+                           D2D1::RectF(x + 52.0f, y + 13.0f, btnsLeft - 12.0f, y + 33.0f), m_brush.Get());
+            m_brush->SetColor(m_theme.textSecondary);
+            const wchar_t* d = L"Сбросить или вырастить заново";
+            ctx->DrawTextW(d, static_cast<UINT32>(wcslen(d)), m_tfCardDesc.Get(),
+                           D2D1::RectF(x + 52.0f, y + 34.0f, btnsLeft - 12.0f, y + 52.0f), m_brush.Get());
 
-        const D2D1_RECT_F b1 = D2D1::RectF(btnsLeft, y + (cardH - btnH) * 0.5f, btnsLeft + btnW, y + (cardH + btnH) * 0.5f);
-        const D2D1_RECT_F b2 = D2D1::RectF(b1.right + btnGap, b1.top, b1.right + btnGap + btnW, b1.bottom);
+            const D2D1_RECT_F b1 = D2D1::RectF(btnsLeft, y + (cardH - btnH) * 0.5f, btnsLeft + btnW, y + (cardH + btnH) * 0.5f);
+            const D2D1_RECT_F b2 = D2D1::RectF(b1.right + btnGap, b1.top, b1.right + btnGap + btnW, b1.bottom);
 
-        DrawFluentButton(ctx, CID_ACT_DROP_ICICLES_2, b1, ICON_DropDown, L"Сбросить", false);
-        DrawFluentButton(ctx, CID_ACT_REGROW_ICICLES_2, b2, ICON_Refresh, L"Вырастить", false);
+            DrawFluentButton(ctx, CID_ACT_DROP_ICICLES_2, b1, ICON_DropDown, L"Сбросить", false);
+            DrawFluentButton(ctx, CID_ACT_REGROW_ICICLES_2, b2, ICON_Refresh, L"Вырастить", false);
 
-        hits.push_back({ CID_ACT_DROP_ICICLES_2, HitKind::ActionButton, b1, true, AB_DropIcicles, 0 });
-        hits.push_back({ CID_ACT_REGROW_ICICLES_2, HitKind::ActionButton, b2, true, AB_RegrowIcicles, 0 });
-        y += cardH;
-    }
-
+            hits.push_back({ CID_ACT_DROP_ICICLES_2, HitKind::ActionButton, b1, true, AB_DropIcicles, 0 });
+            hits.push_back({ CID_ACT_REGROW_ICICLES_2, HitKind::ActionButton, b2, true, AB_RegrowIcicles, 0 });
+            y += cardH;
+        }
+    });
     return y;
 }
 
@@ -2852,7 +2773,7 @@ float SettingsWindow::DrawSystemPage(ID2D1DeviceContext* ctx, float x, float y, 
         ctx, CID_ACT_RESET_DEFAULTS, x, y, w,
         ICON_Reset,
         L"Сброс настроек",
-        L"Вернуть все параметры по умолчанию",
+        m_beforeReset ? L"Отмена сброса · Ctrl+Z" : L"Пресеты и автозапуск сохранятся",
         L"Сбросить",
         AB_ResetDefaults,
         hits
@@ -2986,7 +2907,7 @@ float SettingsWindow::DrawToggleCard(
     ctx->DrawTextW(subtitle, static_cast<UINT32>(wcslen(subtitle)), m_tfCardDesc.Get(),
                    D2D1::RectF(x + 52.0f, y + 33.0f, textRight, y + 51.0f), m_brush.Get());
 
-    hits.push_back({ id, HitKind::ToggleSwitch, r, true, toggleBinding, 0 });
+    hits.push_back({ id, HitKind::ToggleSwitch, r, true, toggleBinding, 0, subtitle });
     return y + cardH;
 }
 
@@ -3166,14 +3087,14 @@ float SettingsWindow::DrawSegmentedCard(
 }
 
 float SettingsWindow::DrawOpacitySliderCard(ID2D1DeviceContext* ctx, uint32_t id, float x, float y, float w, std::vector<HitRegion>& hits) {
-    const float cardH = 66.0f;
+    const float cardH = 46.0f;
     const D2D1_RECT_F r = D2D1::RectF(x, y, x + w, y + cardH);
     DrawCardBackground(ctx, r, 8.0f, 0.0f, 0.0f, 0.0f);
 
     DrawVectorIcon(ctx, ICON_Brightness, x + 28.0f, y + cardH * 0.5f, kIconSizeCard, m_theme.textSecondary);
 
     const float pctW = 44.0f;
-    const float trackW = std::min(168.0f, w * 0.34f);
+    const float trackW = w - 260.0f;
     const float pctRight = r.right - 16.0f;
     const float pctLeft = pctRight - pctW;
     const float trackRight = pctLeft - 12.0f;
@@ -3181,13 +3102,9 @@ float SettingsWindow::DrawOpacitySliderCard(ID2D1DeviceContext* ctx, uint32_t id
     const float cy = y + cardH * 0.5f;
 
     m_brush->SetColor(m_theme.textPrimary);
-    const wchar_t* title = L"Яркость и прозрачность";
+    const wchar_t* title = L"Непрозрачность";
     ctx->DrawTextW(title, static_cast<UINT32>(wcslen(title)), m_tfCardTitle.Get(),
-                   D2D1::RectF(x + 52.0f, y + 13.0f, trackLeft - 14.0f, y + 33.0f), m_brush.Get());
-    m_brush->SetColor(m_theme.textSecondary);
-    const wchar_t* desc = L"Общая интенсивность всех эффектов";
-    ctx->DrawTextW(desc, static_cast<UINT32>(wcslen(desc)), m_tfCardDesc.Get(),
-                   D2D1::RectF(x + 52.0f, y + 34.0f, trackLeft - 14.0f, y + 52.0f), m_brush.Get());
+                   {x + 48, y, trackLeft - 10, y + cardH}, m_brush.Get());
 
     const float logicalOpacity = std::clamp(m_config ? m_config->opacity : 1.0f, 0.25f, 1.0f);
     const float visualOpacity = (m_isPreviewMode || m_draggingSlider || !m_opacitySpring.initialized)
@@ -3234,7 +3151,7 @@ float SettingsWindow::DrawOpacitySliderCard(ID2D1DeviceContext* ctx, uint32_t id
     ctx->DrawTextW(pctBuf, static_cast<UINT32>(wcslen(pctBuf)), m_tfSmallBold.Get(), pctR, m_brush.Get());
 
     m_lastSliderTrackRect = D2D1::RectF(trackLeft, cy - 14.0f, trackRight, cy + 14.0f);
-    hits.push_back({ id, HitKind::SliderTrack, D2D1::RectF(trackLeft - 10.0f, cy - 16.0f, trackRight + 10.0f, cy + 16.0f), true, 0, 0 });
+    hits.push_back({ id, HitKind::SliderTrack, D2D1::RectF(trackLeft - 10.0f, cy - 16.0f, trackRight + 10.0f, cy + 16.0f), true, 0, 0, L"Непрозрачность эффектов · 25–100 %" });
     return y + cardH;
 }
 
@@ -3255,19 +3172,27 @@ float SettingsWindow::DrawActionCard(
 
     DrawVectorIcon(ctx, iconKind, x + 28.0f, y + cardH * 0.5f, kIconSizeCard, m_theme.textSecondary);
 
-    const float btnW = 136.0f;
+    const bool canUndo = actionId == AB_ResetDefaults && m_beforeReset.has_value();
+    const float btnW = canUndo ? 98.0f : 136.0f;
     const float btnH = 32.0f;
     const D2D1_RECT_F br = D2D1::RectF(r.right - 16.0f - btnW, y + (cardH - btnH) * 0.5f, r.right - 16.0f, y + (cardH + btnH) * 0.5f);
 
+    const float textEnd = br.left - 14 - (canUndo ? btnW + 8 : 0);
     m_brush->SetColor(m_theme.textPrimary);
     ctx->DrawTextW(title, static_cast<UINT32>(wcslen(title)), m_tfCardTitle.Get(),
-                   D2D1::RectF(x + 52.0f, y + 12.0f, br.left - 14.0f, y + 32.0f), m_brush.Get());
+                   D2D1::RectF(x + 52.0f, y + 12.0f, textEnd, y + 32.0f), m_brush.Get());
     m_brush->SetColor(m_theme.textSecondary);
     ctx->DrawTextW(subtitle, static_cast<UINT32>(wcslen(subtitle)), m_tfCardDesc.Get(),
-                   D2D1::RectF(x + 52.0f, y + 33.0f, br.left - 14.0f, y + 51.0f), m_brush.Get());
+                   D2D1::RectF(x + 52.0f, y + 33.0f, textEnd, y + 51.0f), m_brush.Get());
 
     DrawFluentButton(ctx, id, br, ICON_None, btnLabel, false);
-    hits.push_back({ id, HitKind::ActionButton, br, true, actionId, 0 });
+    hits.push_back({id, HitKind::ActionButton, br, true, actionId, 0, subtitle});
+    if (canUndo) {
+        const auto undo = D2D1::RectF(br.left-8-btnW, br.top, br.left-8, br.bottom);
+        DrawFluentButton(ctx, CID_UNDO_RESET, undo, ICON_None, L"Отменить", true);
+        hits.push_back({CID_UNDO_RESET, HitKind::ActionButton, undo, true, AB_UndoReset, 0,
+                        L"Восстановить значения до сброса · Ctrl+Z"});
+    }
     return y + cardH;
 }
 
@@ -4340,14 +4265,15 @@ const SettingsWindow::HitRegion* SettingsWindow::HitTest(float dipX, float dipY)
             continue;
         }
         if (PtInRectF(it->rect, dipX, dipY)) {
-            return &(*it);
+            return it->enabled ? &(*it) : nullptr;
         }
     }
     return nullptr;
 }
 
 void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float clickDipY) {
-    if (!m_config) return;
+    if (!m_config || !hit.enabled) return;
+    m_hoverTime = 0;
 
     const float rw = std::max(1.0f, hit.rect.right - hit.rect.left);
     const float rh = std::max(1.0f, hit.rect.bottom - hit.rect.top);
@@ -4370,17 +4296,32 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
     case HitKind::FooterExit:
         if (m_onExit) m_onExit();
         return;
-    case HitKind::NavTab: {
-        auto nextPage = static_cast<SettingsPage>(hit.paramA);
-        if (nextPage != m_page) {
-            m_page = nextPage;
-            m_pageTransition = 0.0f;
-            m_scrollY = 0.0f;
-            m_scrollTargetY = 0.0f;
+    case HitKind::NavTab:
+        ChangePage(static_cast<SettingsPage>(hit.paramA));
+        return;
+    case HitKind::Sidebar:
+        m_sidebarCompact = !CompactSidebar();
+        m_dirty = true;
+        return;
+    case HitKind::Preview:
+        if (m_config->showClickEffects && !m_config->paused) {
+            m_burstOrigin = {relX, relY};
+            m_burstStart = m_lastTime;
             m_dirty = true;
         }
         return;
+    case HitKind::ApplyPreset: {
+        const auto& list = hit.paramB ? m_presets : ConfigManager::BuiltInPresets();
+        if (static_cast<size_t>(hit.paramA) >= list.size()) return;
+        static_cast<EffectSettings&>(*m_config) = list[hit.paramA].settings;
+        m_snowClearedAt = -10;
+        m_iceDroppedAt = -30;
+        m_burstStart = -10;
+        configChanged = true;
+        break;
     }
+    case HitKind::SavePreset: EditPresets(); return;
+    case HitKind::DeletePreset: EditPresets(hit.paramA); return;
     case HitKind::HeroMasterToggle:
         TriggerClickRipple(CID_HERO_MASTER, relX, relY);
         TriggerButtonBounce(CID_HERO_MASTER);
@@ -4388,6 +4329,17 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         return;
     case HitKind::ToggleSwitch:
         switch (hit.paramA) {
+        case TB_AllCaps:
+            if (m_config->HasSnowCaps()) {
+                m_restoreWindows = m_config->showWindowSnow;
+                m_restoreControls = m_config->showUiElementSnow;
+                m_config->showUiElementSnow = m_config->showWindowSnow = false;
+            } else {
+                m_config->showWindowSnow = m_restoreWindows;
+                m_config->showUiElementSnow = m_restoreControls;
+            }
+            configChanged = true;
+            break;
         case TB_ShowSnow:          m_config->showSnow = !m_config->showSnow; configChanged = true; break;
         case TB_ShowWindowSnow:    m_config->showWindowSnow = !m_config->showWindowSnow; configChanged = true; break;
         case TB_ShowUiElementSnow: m_config->showUiElementSnow = !m_config->showUiElementSnow; configChanged = true; break;
@@ -4398,10 +4350,8 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         case TB_LiveWeather:       m_config->liveWeather = !m_config->liveWeather; configChanged = true; break;
         case TB_ShowCornerFrost:   m_config->showCornerFrost = !m_config->showCornerFrost; configChanged = true; break;
         case TB_DeepCornerFrost:
+            if (!m_config->showCornerFrost) return;
             m_config->deepCornerFrost = !m_config->deepCornerFrost;
-            if (m_config->deepCornerFrost) {
-                m_config->showCornerFrost = true;
-            }
             configChanged = true;
             break;
         case TB_ShowWindowIcicles: m_config->showWindowIcicles = !m_config->showWindowIcicles; configChanged = true; break;
@@ -4418,21 +4368,6 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
     case HitKind::SegmentedOption:
         if (hit.paramA == SG_SnowDensity) {
             m_config->snowDensity = static_cast<SnowDensity>(std::clamp(hit.paramB, 0, 2));
-            configChanged = true;
-        } else if (hit.paramA == SG_SnowStyle) {
-            m_config->snowStyle = static_cast<SnowStyle>(std::clamp(hit.paramB, 0, 2));
-            configChanged = true;
-        } else if (hit.paramA == SG_SnowShape) {
-            m_config->snowStyle = SnowStyle::Classic;
-            m_config->snowShape = static_cast<SnowShape>(std::clamp(hit.paramB, 0, 2));
-            configChanged = true;
-        } else if (hit.paramA == SG_ClickEffect) {
-            if (hit.paramB <= 0) {
-                m_config->showClickEffects = false;
-            } else {
-                m_config->showClickEffects = true;
-                m_config->clickEffectStyle = static_cast<ClickEffectStyle>(std::clamp(hit.paramB - 1, 0, 2));
-            }
             configChanged = true;
         } else if (hit.paramA == SG_GarlandMode) {
             m_config->garlandMode = static_cast<GarlandMode>(std::clamp(hit.paramB, 0, 3));
@@ -4453,12 +4388,12 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         configChanged = true;
         break;
     case HitKind::SnowShapeCard:
-        m_config->snowStyle = SnowStyle::Classic;
+        if (!m_config->showSnow || m_config->snowStyle != SnowStyle::Classic) return;
         m_config->snowShape = static_cast<SnowShape>(std::clamp(hit.paramA, 0, 2));
         configChanged = true;
         break;
     case HitKind::ClickStyleCard:
-        m_config->showClickEffects = true;
+        if (!m_config->showClickEffects) return;
         m_config->clickEffectStyle = static_cast<ClickEffectStyle>(std::clamp(hit.paramA, 0, 2));
         configChanged = true;
         break;
@@ -4476,6 +4411,9 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
             if (m_onAction) m_onAction(TrayAction::RegrowAllIcicles);
             TriggerFeedback(hit.id, AB_RegrowIcicles, relX, relY);
             break;
+        case AB_UndoReset:
+            UndoReset();
+            break;
         case AB_ResetDefaults:
             ResetToDefaults(relX, relY);
             break;
@@ -4490,11 +4428,7 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         return;
     }
 
-    if (configChanged) {
-        ConfigManager::Save(*m_config);
-        if (m_onConfigChanged) m_onConfigChanged();
-        m_dirty = true;
-    }
+    if (configChanged) CommitConfig();
 }
 
 void SettingsWindow::UpdateSliderFromDipX(float dipX, bool saveToDisk) {
@@ -4600,6 +4534,7 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         }
 
         if (ly < kTitleBarH) {
+            if (lx >= 10 && lx <= 54 && ly >= 6 && ly <= 38) return HTCLIENT;
             if (lx >= ww - kCaptionBtnW * 3.0f && ly < kCaptionBtnH) {
                 return HTCLIENT;
             }
@@ -4733,6 +4668,7 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         uint32_t newHoverId = hit ? hit->id : 0;
         HitKind newHoverKind = hit ? hit->kind : HitKind::None;
         if (newHoverId != m_hoverId || newHoverKind != m_hoverKind) {
+            m_hoverTime = 0.0f;
             m_hoverId = newHoverId;
             m_hoverKind = newHoverKind;
             m_dirty = true;
@@ -4775,6 +4711,9 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     }
 
     case WM_LBUTTONDOWN: {
+        m_focusId = 0;
+        m_hoverTime = 0.0f;
+        m_dirty = true;
         const float dx = static_cast<float>(GET_X_LPARAM(lParam)) / m_dpiScale;
         const float dy = static_cast<float>(GET_Y_LPARAM(lParam)) / m_dpiScale;
 
@@ -4858,6 +4797,7 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     }
 
     case WM_MOUSEWHEEL: {
+        m_hoverId = m_focusId = 0;
         const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
         m_scrollTargetY -= (static_cast<float>(delta) / 120.0f) * 56.0f;
         ClampScroll(false);
@@ -4865,13 +4805,9 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
 
-    case WM_KEYDOWN: {
-        if (wParam == VK_ESCAPE) {
-            Hide();
-            return 0;
-        }
+    case WM_KEYDOWN:
+        HandleKey(wParam, (lParam & (1LL << 30)) != 0);
         return 0;
-    }
 
     case WM_ERASEBKGND:
         return 1;
@@ -5181,7 +5117,7 @@ bool SettingsWindow::RenderAnimStoryboardBmp(
     localCfg.showSnow = false;
     localCfg.showGarland = false;
     localCfg.snowStyle = SnowStyle::MinimalDots;
-    temp.m_hoverId = CID_SEG_SNOW_STYLE_OV + 2;
+    temp.m_hoverId = CID_OV_SNOW;
     temp.TriggerFeedback(CID_ACT_CLEAR_SNOW, AB_ClearSnow, 0.35f, 0.52f);
     temp.TriggerFeedback(CID_ACT_DROP_ICICLES, AB_DropIcicles, 0.50f, 0.50f);
     temp.TriggerFeedback(CID_ACT_REGROW_ICICLES, AB_RegrowIcicles, 0.60f, 0.50f);

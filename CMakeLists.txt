@@ -10,6 +10,9 @@ add_executable(WinterOverlay WIN32
     src/config.cpp
     src/tray.cpp
     src/settings_window.cpp
+    src/settings_preview.cpp
+    src/settings_presets.cpp
+    src/settings_input.cpp
     src/overlay_window.cpp
     src/window_tracker.cpp
     src/scene.cpp
@@ -43,6 +46,12 @@ set_source_files_properties(resources/app.rc PROPERTIES OBJECT_DEPENDS "${SFX_AS
 set_property(SOURCE src/renderer.cpp APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders.h")
 set_property(SOURCE src/main.cpp src/settings_window.cpp src/renderer.cpp src/frost_pattern.cpp
     APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer.h")
+
+set_property(SOURCE src/main.cpp src/settings_window.cpp src/settings_preview.cpp src/settings_presets.cpp src/settings_input.cpp
+    APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/settings_window.h")
+set_property(SOURCE src/main.cpp src/config.cpp src/settings_window.cpp src/settings_preview.cpp src/settings_presets.cpp
+    src/settings_input.cpp src/tray.cpp src/scene.cpp src/renderer.cpp src/frost_pattern.cpp
+    APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/config.h")
 
 target_include_directories(WinterOverlay PRIVATE src)
 

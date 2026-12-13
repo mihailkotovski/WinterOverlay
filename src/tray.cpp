@@ -14,6 +14,7 @@ constexpr UINT kTrayIconId = 1001;
 
 enum MenuCmd : UINT {
     ID_OPEN_SETTINGS = 1999,
+    ID_PAUSE,
 
     ID_TOGGLE_SNOW = 2001,
     ID_TOGGLE_WINDOW_SNOW,
@@ -286,6 +287,8 @@ void TrayController::ShowContextMenu() {
 
     AppendMenuW(menu, MF_STRING, ID_OPEN_SETTINGS, L"Открыть настройки...");
     SetMenuDefaultItem(menu, ID_OPEN_SETTINGS, FALSE);
+    AppendMenuW(menu, MF_STRING, ID_PAUSE, m_config->paused ? L"Возобновить" : L"Приостановить");
+    if (!m_config->paused && !m_config->EffectCount()) EnableMenuItem(menu, ID_PAUSE, MF_GRAYED);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
     addToggle(menu, ID_TOGGLE_SNOW,           L"Снег",                             m_config->showSnow);
@@ -308,20 +311,20 @@ void TrayController::ShowContextMenu() {
     addToggle(snowStyleMenu, ID_SNOW_STYLE_CLASSIC,      L"Снежинки (Классика)", m_config->snowStyle == SnowStyle::Classic);
     addToggle(snowStyleMenu, ID_SNOW_STYLE_SNOWSTORM,    L"Пурга (Вихрь снега)", m_config->snowStyle == SnowStyle::Snowstorm);
     addToggle(snowStyleMenu, ID_SNOW_STYLE_MINIMAL_DOTS, L"Точки (Минимализм)",  m_config->snowStyle == SnowStyle::MinimalDots);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowStyleMenu), L"Вид снега");
+    AppendMenuW(menu, MF_POPUP | (m_config->showSnow ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(snowStyleMenu), L"Вид снега");
 
     HMENU snowShapeMenu = CreatePopupMenu();
     const bool inClassic = (m_config->snowStyle == SnowStyle::Classic);
     addToggle(snowShapeMenu, ID_SNOW_SHAPE_CLASSIC,   L"Классическая (Кристалл)", inClassic && m_config->snowShape == SnowShape::Classic);
     addToggle(snowShapeMenu, ID_SNOW_SHAPE_ORGANIC,   L"Плавная (6 лучей)",       inClassic && m_config->snowShape == SnowShape::Organic);
     addToggle(snowShapeMenu, ID_SNOW_SHAPE_GEOMETRIC, L"Геометрическая (3 луча)", inClassic && m_config->snowShape == SnowShape::Geometric);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowShapeMenu), L"Форма снежинок");
+    AppendMenuW(menu, MF_POPUP | (m_config->showSnow && inClassic ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(snowShapeMenu), L"Форма снежинок");
 
     HMENU snowMenu = CreatePopupMenu();
     addToggle(snowMenu, ID_SNOW_LIGHT,    L"Лёгкий",  m_config->snowDensity == SnowDensity::Light);
     addToggle(snowMenu, ID_SNOW_MEDIUM,   L"Средний", m_config->snowDensity == SnowDensity::Medium);
     addToggle(snowMenu, ID_SNOW_BLIZZARD, L"Метель",  m_config->snowDensity == SnowDensity::Blizzard);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(snowMenu), L"Интенсивность снега");
+    AppendMenuW(menu, MF_POPUP | (m_config->showSnow ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(snowMenu), L"Интенсивность снега");
 
     HMENU clickMenu = CreatePopupMenu();
     addToggle(clickMenu, ID_CLICK_OFF,        L"Выкл",                    !m_config->showClickEffects);
@@ -334,21 +337,21 @@ void TrayController::ShowContextMenu() {
     addToggle(palMenu, ID_PALETTE_CLASSIC,    L"Классическая", m_config->garlandPalette == GarlandPalette::Classic);
     addToggle(palMenu, ID_PALETTE_WARM_WHITE, L"Тёплый белый", m_config->garlandPalette == GarlandPalette::WarmWhite);
     addToggle(palMenu, ID_PALETTE_WINTER_ICE, L"Зимний лёд",   m_config->garlandPalette == GarlandPalette::WinterIce);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(palMenu), L"Цвета гирлянды");
+    AppendMenuW(menu, MF_POPUP | (m_config->showGarland ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(palMenu), L"Цвета гирлянды");
 
     HMENU modeMenu = CreatePopupMenu();
     addToggle(modeMenu, ID_MODE_TWINKLE, L"Мерцание",     m_config->garlandMode == GarlandMode::Twinkle);
     addToggle(modeMenu, ID_MODE_WAVE,    L"Волна",        m_config->garlandMode == GarlandMode::Wave);
     addToggle(modeMenu, ID_MODE_CHASE,   L"Бегущие огни", m_config->garlandMode == GarlandMode::Chase);
     addToggle(modeMenu, ID_MODE_STEADY,  L"Статичный",    m_config->garlandMode == GarlandMode::Steady);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(modeMenu), L"Режим гирлянды");
+    AppendMenuW(menu, MF_POPUP | (m_config->showGarland ? 0 : MF_GRAYED), reinterpret_cast<UINT_PTR>(modeMenu), L"Режим гирлянды");
 
     HMENU opMenu = CreatePopupMenu();
     int opPct = static_cast<int>(m_config->opacity * 100.0f + 0.5f);
-    addToggle(opMenu, ID_OPACITY_100, L"100%", opPct >= 90);
-    addToggle(opMenu, ID_OPACITY_75,  L"75%",  opPct >= 65 && opPct < 90);
-    addToggle(opMenu, ID_OPACITY_50,  L"50%",  opPct < 65);
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opMenu), L"Яркость / Прозрачность");
+    addToggle(opMenu, ID_OPACITY_100, L"100%", opPct == 100);
+    addToggle(opMenu, ID_OPACITY_75,  L"75%",  opPct == 75);
+    addToggle(opMenu, ID_OPACITY_50,  L"50%",  opPct == 50);
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opMenu), L"Непрозрачность");
 
     HMENU fpsMenu = CreatePopupMenu();
     addToggle(fpsMenu, ID_FPS_30,    L"30 FPS (Экономный)",     m_config->fpsLimit == FpsLimit::Fps30);
@@ -364,6 +367,19 @@ void TrayController::ShowContextMenu() {
 
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, ID_EXIT, L"Выход");
+
+    if (!m_config->showSnow) EnableMenuItem(menu, ID_TOGGLE_LIVE_WEATHER, MF_GRAYED);
+    if (!m_config->showSnow && !m_config->HasSnowCaps() && !m_config->showGarland &&
+        !m_config->showIcicles && !m_config->showCornerFrost)
+        EnableMenuItem(menu, ID_TOGGLE_MOUSE_INTERACT, MF_GRAYED);
+    if (!m_config->showCornerFrost) EnableMenuItem(menu, ID_TOGGLE_DEEP_CORNER_FROST, MF_GRAYED);
+    if (!m_config->showIcicles || !m_config->showWindowSnow)
+        EnableMenuItem(menu, ID_TOGGLE_WINDOW_ICICLES, MF_GRAYED);
+    if (!m_config->HasSnowCaps() || m_config->paused) EnableMenuItem(menu, ID_ACTION_CLEAR_SNOW, MF_GRAYED);
+    if (!m_config->showIcicles || m_config->paused) {
+        EnableMenuItem(menu, ID_ACTION_DROP_ICICLES, MF_GRAYED);
+        EnableMenuItem(menu, ID_ACTION_REGROW_ICICLES, MF_GRAYED);
+    }
 
     POINT pt{};
     GetCursorPos(&pt);
@@ -390,6 +406,10 @@ void TrayController::HandleMenuCommand(UINT cmdId) {
 
     bool changed = true;
     switch (cmdId) {
+    case ID_PAUSE:
+        m_config->paused = !m_config->paused;
+        if (m_onConfigChanged) m_onConfigChanged();
+        return;
     case ID_OPEN_SETTINGS:
         changed = false;
         if (m_onOpenSettings) m_onOpenSettings();

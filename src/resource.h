@@ -21,3 +21,6 @@
 #define IDR_SFX_SNOW_BURST_1      241
 #define IDR_SFX_SNOW_BURST_2      242
 #define IDR_SFX_SNOW_BURST_3      243
+
+#define IDD_SAVE_PRESET 301
+#define IDC_PRESET_NAME 302

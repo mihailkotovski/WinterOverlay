@@ -53,7 +53,9 @@ enum ToggleBinding : int {
     TB_SoundEffects = 12,
     TB_DeepCornerFrost = 13,
     TB_ShowClickEffects = 14,
-    TB_AllCaps = 15
+    TB_AllCaps = 15,
+    TB_ShowInScreenshots = 16,
+    TB_ShowAboveTopmost = 17
 };
 
 enum SegGroupBinding : int {
@@ -1095,6 +1097,8 @@ void SettingsWindow::SyncControlTargets() {
     setToggleTarget(CID_TOGGLE_FULLSCREEN, m_config->pauseInFullscreen);
     setToggleTarget(CID_TOGGLE_AUTOSTART, m_autostartCached);
     setToggleTarget(CID_TOGGLE_SOUND, m_config->soundEffects);
+    setToggleTarget(CID_TOGGLE_SCREENSHOTS, m_config->showInScreenshots);
+    setToggleTarget(CID_TOGGLE_ABOVE_TOPMOST, m_config->showAboveTopmost);
 
     auto setSegTarget = [&](uint32_t groupId, int targetIdx) {
         auto it = m_segSprings.find(groupId);
@@ -2758,6 +2762,24 @@ float SettingsWindow::DrawSystemPage(ID2D1DeviceContext* ctx, float x, float y, 
     y += 6.0f;
 
     y = DrawToggleCard(
+        ctx, CID_TOGGLE_SCREENSHOTS, x, y, w,
+        ICON_Capture,
+        L"Оверлей на скриншотах и записях",
+        L"Выключите, чтобы скрыть эффекты при захвате экрана",
+        m_config->showInScreenshots, TB_ShowInScreenshots, hits
+    );
+    y += 6.0f;
+
+    y = DrawToggleCard(
+        ctx, CID_TOGGLE_ABOVE_TOPMOST, x, y, w,
+        ICON_WindowStack,
+        L"Поверх закреплённых окон",
+        L"Выключите, если окна в режиме «Поверх всех» мигают",
+        m_config->showAboveTopmost, TB_ShowAboveTopmost, hits
+    );
+    y += 6.0f;
+
+    y = DrawToggleCard(
         ctx, CID_TOGGLE_AUTOSTART, x, y, w,
         ICON_Autostart,
         L"Автозапуск с Windows",
@@ -3999,6 +4021,17 @@ void SettingsWindow::DrawVectorIcon(
         dot(17.7f, 9.7f, 1.0f);
         break;
 
+    case ICON_Capture:
+        rrect(2.5f, 6.5f, 21.5f, 20.0f, 2.5f);
+        drawPoly({ pt(7, 6.5f), pt(9, 3.5f), pt(15, 3.5f), pt(17, 6.5f) }, false);
+        circle(12, 13.2f, 3.7f);
+        break;
+
+    case ICON_WindowStack:
+        rrect(8, 3.5f, 21, 15, 2);
+        drawPoly({ pt(5, 9), pt(3, 9), pt(3, 20.5f), pt(16, 20.5f), pt(16, 18) }, false);
+        break;
+
     case ICON_Autostart:
         rrect(3.4f, 4.4f, 20.6f, 16.0f, 2.2f);
         line(12.0f, 16.0f, 12.0f, 19.6f);
@@ -4357,6 +4390,8 @@ void SettingsWindow::ActivateHit(const HitRegion& hit, float clickDipX, float cl
         case TB_ShowWindowIcicles: m_config->showWindowIcicles = !m_config->showWindowIcicles; configChanged = true; break;
         case TB_SoundEffects:      m_config->soundEffects = !m_config->soundEffects; configChanged = true; break;
         case TB_ShowClickEffects:  m_config->showClickEffects = !m_config->showClickEffects; configChanged = true; break;
+        case TB_ShowInScreenshots: m_config->showInScreenshots = !m_config->showInScreenshots; configChanged = true; break;
+        case TB_ShowAboveTopmost:  m_config->showAboveTopmost = !m_config->showAboveTopmost; configChanged = true; break;
         case TB_Autostart:
             ConfigManager::SetAutoStartEnabled(!m_autostartCached);
             m_autostartCached = ConfigManager::IsAutoStartEnabled();

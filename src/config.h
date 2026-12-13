@@ -87,6 +87,8 @@ struct AppConfig : EffectSettings {
     bool pauseInFullscreen = true;
     bool mouseInteraction = true;
     bool soundEffects = false;
+    bool showInScreenshots = true;
+    bool showAboveTopmost = true;
     bool operator==(const AppConfig&) const = default;
 };
 

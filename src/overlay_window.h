@@ -24,7 +24,8 @@ public:
 
     void SetVisible(bool visible);
     void EnsureTopmost();
-    void EnsureTopmostIfNeeded(DWORD ownPid);
+    void EnsureTopmostIfNeeded(DWORD ownPid, bool aboveOtherTopmost);
+    void SetCaptureVisible(bool visible);
 
     HWND GetHwnd() const { return m_hwnd; }
     RECT GetBounds() const { return m_bounds; }
@@ -41,4 +42,5 @@ private:
     int m_height = 0;
     float m_dpiScale = 1.0f;
     bool m_visible = false;
+    bool m_captureVisible = true;
 };

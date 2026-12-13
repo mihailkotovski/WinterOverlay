@@ -245,6 +245,8 @@ private:
                 continue;
             }
 
+            win->SetCaptureVisible(m_config.showInScreenshots);
+
             MonitorInstance inst;
             inst.info = info;
             inst.window = std::move(win);
@@ -292,6 +294,9 @@ private:
         m_sound.SetEnabled(m_config.soundEffects);
         for (auto& m : m_monitors) {
             m.scene.ApplyConfig(m_config);
+            if (m.window) {
+                m.window->SetCaptureVisible(m_config.showInScreenshots);
+            }
         }
         m_settingsWindow.SyncFromExternalConfig();
     }
@@ -444,7 +449,7 @@ private:
                 nextTopmostCheck = totalSec + 0.25;
                 for (auto& m : m_monitors) {
                     if (m.window) {
-                        m.window->EnsureTopmostIfNeeded(ownPid);
+                        m.window->EnsureTopmostIfNeeded(ownPid, m_config.showAboveTopmost);
                     }
                 }
             }
@@ -671,9 +676,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int) {
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Snow,     true,  840, 656,  (std::filesystem::path(outDir) / L"ui_snow_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Snow,     true,  840, 1340, (std::filesystem::path(outDir) / L"ui_snow_full_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Garland,  true,  840, 740,  (std::filesystem::path(outDir) / L"ui_garland_dark.bmp").wstring());
-        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   true,  840, 760,  (std::filesystem::path(outDir) / L"ui_system_dark.bmp").wstring());
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   true,  840, 900,  (std::filesystem::path(outDir) / L"ui_system_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Overview, false, 840, 656,  (std::filesystem::path(outDir) / L"ui_overview_light.bmp").wstring());
-        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   false, 840, 760,  (std::filesystem::path(outDir) / L"ui_system_light.bmp").wstring());
+        ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::System,   false, 840, 900,  (std::filesystem::path(outDir) / L"ui_system_light.bmp").wstring());
 
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Presets, true, 840, 656, (std::filesystem::path(outDir) / L"ui_presets_dark.bmp").wstring());
         ok &= SettingsWindow::RenderPreviewBmp(renderer, cfg, SettingsPage::Overview, true, 660, 480, (std::filesystem::path(outDir) / L"ui_compact_dark.bmp").wstring());

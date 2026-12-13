@@ -138,6 +138,8 @@ private:
         CID_TOGGLE_FULLSCREEN = 720,
         CID_TOGGLE_AUTOSTART = 721,
         CID_TOGGLE_SOUND = 722,
+        CID_TOGGLE_SCREENSHOTS = 723,
+        CID_TOGGLE_ABOVE_TOPMOST = 724,
         CID_LINK_GITHUB = 730,
 
         CID_PRESET_SAVE = 800,
@@ -169,6 +171,8 @@ private:
         ICON_FpsGauge,
         ICON_Sound,
         ICON_Gamepad,
+        ICON_Capture,
+        ICON_WindowStack,
         ICON_Autostart,
         ICON_Reset,
         ICON_Refresh,

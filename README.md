@@ -13,7 +13,7 @@
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-161618?style=flat-square&logo=windows&logoColor=white)](https://github.com/mihailkotovski/WinterOverlay)
 [![Language](https://img.shields.io/badge/C%2B%2B-20-161618?style=flat-square&logo=cplusplus&logoColor=white)](CMakeLists.txt)
 [![Graphics](https://img.shields.io/badge/Direct3D%2011-DirectComposition-161618?style=flat-square)](src/renderer.cpp)
-[![Single EXE](https://img.shields.io/badge/Single%20EXE-~1.8%20MB-161618?style=flat-square)](https://github.com/mihailkotovski/WinterOverlay/releases/latest)
+[![Single EXE](https://img.shields.io/badge/Single%20EXE-~1.9%20MB-161618?style=flat-square)](https://github.com/mihailkotovski/WinterOverlay/releases/latest)
 
 [Скачать](#-скачать-и-запустить) · [Возможности](#-возможности) · [Скриншоты](#-скриншоты) · [Настройки](#-интерфейс-настроек) · [Сборка](#-сборка-из-исходников) · [Архитектура](#-архитектура)
 
